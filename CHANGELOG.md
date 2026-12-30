@@ -17,7 +17,7 @@
 - PWA 오프라인: 서비스 워커가 앱 셸을 미리 저장, 첫 청취 시 또는 전체 저장 시 소리를 `sound-pack-v1`에 캐시, 캐시 안 된 소리의 오프라인 안내, 외부 요청 0건(CSP `connect-src 'none'`)
 - 접근성: 키보드 추리·수집, 화살표 키 보기 이동, `aria-live` 상태 알림, 모달 포커스 트랩·Esc 닫기·포커스 복원, 파형 그림 설명, 320px 2×2 보기, 모션 줄이기 정적 파형+진행 막대, 다크 테마 대비 4.5:1 이상
 - 검증·테스트: `npm run validate:stamps`, Vitest 단위 테스트 100개, Playwright E2E 20개(오프라인·가짜 마이크 녹음·접근성 자동 점검 포함)
-- 배포: GitHub Pages 자동 배포 워크플로(`.github/workflows/deploy.yml`)와 E2E 워크플로(`.github/workflows/e2e.yml`) 추가 · 배포 주소 https://wbmaker2.github.io/sound-postcards/
+- 배포: GitHub Pages 자동 배포 워크플로(`.github/workflows/deploy.yml`)와 E2E 워크플로(`.github/workflows/e2e.yml`, GitHub Actions에서 20개 시나리오 통과 확인) 추가 · 배포 주소 https://wbmaker2.github.io/sound-postcards/
 
 ### 수정
 
