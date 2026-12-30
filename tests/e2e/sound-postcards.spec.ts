@@ -242,6 +242,15 @@ test.describe('홈·듣기·추리·해설', () => {
     await page.getByTestId('open-help').click();
     await expect(page.getByTestId('help-modal')).toBeVisible();
     await expect(page.getByTestId('help-modal')).toContainText('소리를 못 들어도 괜찮아요');
+    // 화면의 닫기(×) 버튼으로도 닫히고, 포커스는 연 버튼으로 돌아온다
+    const closeButton = page.getByTestId('help-modal').getByRole('button', { name: '닫기' });
+    await expect(closeButton).toBeVisible();
+    await closeButton.click();
+    await expect(page.getByTestId('help-modal')).toBeHidden();
+    await expect(page.getByTestId('open-help')).toBeFocused();
+    // Esc로도 닫힌다
+    await page.getByTestId('open-help').click();
+    await expect(page.getByTestId('help-modal')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('help-modal')).toBeHidden();
 

@@ -18,3 +18,7 @@
 - 접근성: 키보드 추리·수집, 화살표 키 보기 이동, `aria-live` 상태 알림, 모달 포커스 트랩·Esc 닫기·포커스 복원, 파형 그림 설명, 320px 2×2 보기, 모션 줄이기 정적 파형+진행 막대, 다크 테마 대비 4.5:1 이상
 - 검증·테스트: `npm run validate:stamps`, Vitest 단위 테스트 100개, Playwright E2E 20개(오프라인·가짜 마이크 녹음·접근성 자동 점검 포함)
 - 배포: GitHub Pages 자동 배포 워크플로(`.github/workflows/deploy.yml`)와 E2E 워크플로(`.github/workflows/e2e.yml`) 추가 · 배포 주소 https://wbmaker2.github.io/sound-postcards/
+
+### 수정
+
+- 모달 창의 닫기(×) 버튼 표시 조건이 반대로 되어 도움말·업데이트 내역·우표 상세 모달에 닫기 버튼이 보이지 않던 문제를 고쳤습니다. 이제 닫기 버튼·Esc·바깥 클릭으로 닫을 수 있고, 닫으면 원래 버튼으로 포커스가 돌아옵니다.

@@ -128,7 +128,8 @@ export function openModal(options: ModalOptions): { close: () => void; dialog: H
   heading.textContent = options.title;
   header.appendChild(heading);
 
-  if (options.hideClose === false) {
+  // 기본으로 닫기(×) 버튼을 보여 주고, 명시적으로 숨길 때만 감춘다.
+  if (options.hideClose !== true) {
     const closeButton = document.createElement('button');
     closeButton.type = 'button';
     closeButton.className = 'icon-btn modal-close';
