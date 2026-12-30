@@ -1,5 +1,7 @@
+import { showToast } from '../app/toast';
 import type { View } from '../app/view';
 import { TEACHER_CONTENT, type TeacherWorksheet } from '../data/teacher-content';
+import { downloadLessonKit } from '../export/lesson-kit';
 import { getLanguage, t } from '../i18n';
 import { el, icon } from './dom';
 
@@ -68,6 +70,25 @@ function buildWorksheet(ws: TeacherWorksheet): HTMLElement {
       ),
     ),
     el(
+      'section',
+      { class: 'worksheet-compare' },
+      el('h3', {}, ws.compareTitle),
+      el('p', {}, ws.comparePrompt),
+      blankLines(3),
+    ),
+    el(
+      'section',
+      { class: 'worksheet-selfcheck' },
+      el('h3', {}, ws.selfChecksTitle),
+      el(
+        'ul',
+        { class: 'worksheet-checks' },
+        ...ws.selfChecks.map((check) =>
+          el('li', {}, el('span', { class: 'ws-check', 'aria-hidden': 'true' }), el('span', {}, check)),
+        ),
+      ),
+    ),
+    el(
       'div',
       { class: 'worksheet-summary' },
       el('h3', {}, ws.summaryTitle),
@@ -114,13 +135,34 @@ export function renderTeacherView(): View {
       el('a', { class: 'btn btn-secondary', href: '#/quiz?mode=trip' }, icon('globe', 18), el('span', {}, content.actions.trip)),
       el('a', { class: 'btn btn-secondary', href: '#/my' }, icon('mic', 18), el('span', {}, content.actions.my)),
       el(
+        'a',
+        { class: 'btn btn-secondary', href: '#/classroom', 'data-testid': 'teacher-classroom' },
+        icon('users', 18),
+        el('span', {}, content.actions.classroom),
+      ),
+      el(
         'button',
         { type: 'button', class: 'btn btn-secondary btn-pulse', 'data-testid': 'teacher-print', onclick: () => window.print() },
         icon('print', 18),
         el('span', {}, content.actions.print),
       ),
+      el(
+        'button',
+        {
+          type: 'button',
+          class: 'btn btn-secondary',
+          'data-testid': 'teacher-kit',
+          onclick: () => {
+            downloadLessonKit(getLanguage());
+            showToast(t('teacher.kitSaved'), 'success');
+          },
+        },
+        icon('download', 18),
+        el('span', {}, content.actions.kit),
+      ),
     ),
     el('p', { class: 'teacher-print-note' }, content.printNote),
+    el('p', { class: 'teacher-print-note' }, content.kitNote),
   );
 
   const goalCard = el(
@@ -179,6 +221,43 @@ export function renderTeacherView(): View {
     flowList,
   );
 
+  const variantsSection = el(
+    'section',
+    { class: 'teacher-section no-print', 'aria-labelledby': 'teacher-variants-heading' },
+    el('div', { class: 'section-head' }, el('h2', { id: 'teacher-variants-heading' }, content.variantsHeading)),
+    el(
+      'div',
+      { class: 'teacher-variants' },
+      ...content.variants.map((variant) =>
+        el(
+          'article',
+          { class: 'teacher-variant' },
+          el(
+            'div',
+            { class: 'teacher-variant-head' },
+            el('h3', {}, variant.name),
+            el('span', { class: 'teacher-variant-time' }, variant.time),
+          ),
+          el('p', { class: 'teacher-variant-summary' }, variant.summary),
+          el('ul', { class: 'teacher-list' }, ...variant.items.map((item) => el('li', {}, item))),
+        ),
+      ),
+    ),
+  );
+
+  const subjectsSection = el(
+    'section',
+    { class: 'teacher-card no-print', 'aria-labelledby': 'teacher-subjects-heading' },
+    el('h2', { id: 'teacher-subjects-heading' }, content.subjectsHeading),
+    el(
+      'dl',
+      { class: 'teacher-subjects' },
+      ...content.subjects.map((item) =>
+        el('div', {}, el('dt', {}, item.subject), el('dd', {}, item.tip)),
+      ),
+    ),
+  );
+
   const careSection = el(
     'section',
     { class: 'teacher-card no-print', 'aria-labelledby': 'teacher-care-heading' },
@@ -209,6 +288,8 @@ export function renderTeacherView(): View {
     hero,
     goalCard,
     flowSection,
+    variantsSection,
+    subjectsSection,
     careSection,
     extendSection,
     buildWorksheet(content.worksheet),

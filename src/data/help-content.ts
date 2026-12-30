@@ -60,6 +60,35 @@ export const HELP_SECTIONS: Record<Language, HelpSection[]> = {
       ],
     },
     {
+      title: '수업 모드와 수업 꾸러미',
+      paragraphs: [
+        '교사용 수업 카드에서 ‘수업 모드 열기’를 누르면 큰 화면용 발표 화면이 열려요. 오늘의 우표·세계 소리 여행을 바로 열고, 활동 타이머와 모둠 순서를 관리할 수 있어요.',
+        '‘수업 꾸러미 HTML 내려받기’로 수업안과 활동지를 인터넷 없이 열어 인쇄할 수 있는 파일로 저장할 수 있어요. 활동지에는 자기 점검과 ‘같은 소리, 다른 감상’ 칸이 들어 있어요.',
+      ],
+    },
+    {
+      title: '백업과 기기 이동',
+      paragraphs: [
+        '설정의 ‘백업과 복원’에서 우표첩(기본·테마), 감상 노트, 내 우표(녹음 포함), 설정을 JSON 파일 하나로 내려받을 수 있어요. 파일은 이 기기에서만 만들어지고 어디에도 전송되지 않아요.',
+        '다른 기기에서 같은 파일을 ‘백업 파일 불러오기’로 고르면 내용을 그대로 옮길 수 있어요. 불러오면 그 기기의 기존 내용은 백업 내용으로 바뀌니 먼저 백업해 두세요.',
+      ],
+    },
+    {
+      title: '설치·오프라인·기기 진단',
+      paragraphs: [
+        '설정의 ‘앱 설치’를 누르면 홈 화면에 추가해 앱처럼 열 수 있어요. 브라우저가 설치 버튼을 지원하지 않으면 브라우저 메뉴의 ‘홈 화면에 추가’를 이용해 주세요.',
+        '테마 소리 팩도 우표첩에서 ‘오프라인 소리 팩 저장’으로 12개를 한 번에 저장할 수 있어요. 새 버전이 준비되면 화면 아래에 새로고침 안내가 나타나요.',
+        '문제가 생겼을 때는 설정의 ‘기기 진단 정보’를 펼쳐 앱 버전·서비스 워커·저장 용량·브라우저 정보를 확인하거나 복사할 수 있어요. 진단 정보는 기기 밖으로 전송되지 않아요.',
+      ],
+    },
+    {
+      title: '자세히 듣기와 심화 도전',
+      paragraphs: [
+        '해설 카드의 ‘자세히 듣기’에서 재생 속도를 0.75배로 낮추거나 시작·끝을 골라 구간 반복을 켤 수 있어요. 속도와 반복은 해설 카드에서만 적용돼요.',
+        '해설 카드 아래 ‘심화 도전’에서는 이 소리가 어느 나라에서 왔는지 4지선다로 선택해 볼 수 있어요. 선택 사항이며 점수는 저장하지 않아요.',
+      ],
+    },
+    {
       title: '키보드로 쓰기',
       paragraphs: [
         'Tab·Shift+Tab으로 이동하고, Enter 또는 Space로 선택해요. 보기 네 개 사이에서는 화살표 키로도 옮겨 다닐 수 있어요.',
@@ -118,6 +147,35 @@ export const HELP_SECTIONS: Record<Language, HelpSection[]> = {
       title: 'Changing Language',
       paragraphs: [
         'Choose 한국어 or English under Language in Settings. Interface text and each stamp’s title, hint, explanation, and listening point switch right away, and your choice is saved on this device.',
+      ],
+    },
+    {
+      title: 'Classroom Mode & Lesson Kit',
+      paragraphs: [
+        'Press “Open Classroom Mode” on the Teacher Lesson Card to open a big-screen presenter view. Launch Today’s Stamp or the World Sound Trip, and manage the activity timer and group order.',
+        '“Download Lesson Kit HTML” saves a lesson plan and worksheet you can open and print without internet. The worksheet includes a self-check and a “Same Sound, Different Listening” section.',
+      ],
+    },
+    {
+      title: 'Backup & Moving Devices',
+      paragraphs: [
+        'In Settings → Backup & Restore, download your album (main and themes), listening notes, My Sounds (with recordings), and settings as a single JSON file. The file is made only on this device and never sent anywhere.',
+        'Choose “Load Backup File” on another device to move everything over. Loading replaces that device’s existing content with the backup, so back it up first.',
+      ],
+    },
+    {
+      title: 'Install, Offline & Diagnostics',
+      paragraphs: [
+        'Press “Install App on This Device” in Settings to add it to your home screen and open it like an app. If your browser doesn’t offer an install button, use “Add to Home Screen” in the browser menu.',
+        'Theme sound packs can also be saved 12 at a time with “Save Offline Sound Pack” in their album. When a new version is ready, a reload notice appears at the bottom of the screen.',
+        'If something goes wrong, open “Device Diagnostics” in Settings to see the app version, service worker, storage use, and browser info, and copy them. Diagnostics never leave your device.',
+      ],
+    },
+    {
+      title: 'Listening Closely & Challenge',
+      paragraphs: [
+        'In Listen Closely on the explanation card, slow playback to 0.75× or choose start and end points for a section loop. Speed and looping apply only on the explanation card.',
+        'The Challenge below the explanation asks which country the sound comes from with four choices. It is optional and no score is saved.',
       ],
     },
     {

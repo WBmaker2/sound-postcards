@@ -1,0 +1,47 @@
+{
+  "_instructions": "실제 현장음 파일럿 팩 12개를 만들 때 복사해 쓰는 템플릿입니다. docs/REAL_PACK_PILOT.md의 절차와 체크리스트를 먼저 완료한 뒤 src/data/theme-packs.ts(또는 새 팩)에 반영하세요. isSample은 실제 음원만 12개가 모두 준비되고 검수된 뒤에만 false로 바꿉니다.",
+  "packId": "theme-ocean-v1",
+  "title": "바다 소리 12 (실제 현장음 파일럿)",
+  "isSample": true,
+  "publishedAt": "YYYY-MM",
+  "licenseSummary": "실제 현장음 팩의 라이선스 요약을 적습니다. 예: 모든 소리는 CC0-1.0 / CC-BY-4.0 / 서면 동의이며 LICENSE.md에 출처와 수정 내역을 기록합니다.",
+  "review": {
+    "recorderLicenseCheck": { "name": "", "date": "", "signed": false },
+    "factCheck1": { "name": "", "date": "", "signed": false },
+    "factCheck2Independent": { "name": "", "date": "", "signed": false },
+    "culturalRespectReview": { "name": "", "date": "", "signed": false },
+    "englishTranslationReview": { "name": "", "date": "", "signed": false }
+  },
+  "stamps": [
+    {
+      "id": "theme-ocean-01",
+      "title": "실제 녹음 제목 (24자 이내, 예시 팩이 아니면 '예시' 없음)",
+      "region": "east-asia",
+      "country": "일본",
+      "city": "오키나와",
+      "placeType": "water",
+      "audioSrc": "/audio/stamps/theme-ocean-01.ogg",
+      "durationSec": 9.8,
+      "hint": "듣기 전 감각 힌트 (50자 이내, 정답 권역·국가 이름 없음)",
+      "description": "어떤 소리인지와 상황을 2~3문장으로 설명 (160자 이내)",
+      "listeningPoint": "무엇을 비교해 들을지 (70자 이내)",
+      "tags": ["물결", "물"],
+      "license": "CC0-1.0",
+      "creator": "녹음자/기관 이름",
+      "sourceUrl": "https://example.org/source-page",
+      "recordedAt": "YYYY-MM",
+      "modifiedNote": "10초 편집, 50ms 페이드, -3dBFS 음량 정규화",
+      "isSample": true,
+      "consentRecordId": "written-consent일 때만 적는 내부 기록 ID (저장소에 넣지 말 것)"
+    }
+  ],
+  "_englishTranslationTemplate": {
+    "id": "STAMP_TRANSLATIONS_EN에 같은 id로 추가",
+    "title": "Non-sample English title (예시 팩이 아닐 때 'Sample · ' 접두사 없음)",
+    "hint": "English hint (no region/country name)",
+    "description": "English description",
+    "listeningPoint": "English listening point"
+  },
+  "_placeTokens": "country·city의 각 조각(예: '오키나와', '일본')을 src/data/stamp-translations.ts의 PLACE_EN에 영문으로 추가합니다. 예: \"오키나와\": \"Okinawa\", \"일본\": \"Japan\"",
+  "_fallbackAudio": "각 .ogg 옆에 같은 이름의 .m4a(AAC 48kbps 모노, 120KB 이하)를 두고 npm run audio:fallbacks로 생성·확인합니다."
+}

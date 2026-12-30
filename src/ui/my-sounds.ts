@@ -13,6 +13,7 @@ import {
   type RecordingResult,
   type RecordingSession,
 } from '../audio/recorder';
+import { trimAudioBlob } from '../audio/trim';
 import { confirmModal, openModal } from '../app/modal';
 import { store } from '../app/store';
 import { showToast } from '../app/toast';
@@ -392,6 +393,12 @@ export function renderMySoundsView(): View {
       icon('print', 18),
       el('span', {}, t('my.teacherLink')),
     ),
+    el(
+      'a',
+      { class: 'btn btn-ghost btn-small', href: '#/portfolio', 'data-testid': 'my-portfolio-link' },
+      icon('print', 18),
+      el('span', {}, t('my.portfolioBtn')),
+    ),
   );
 
   // ── 녹음 카드 ───────────────────────────────────────────
@@ -445,6 +452,7 @@ export function renderMySoundsView(): View {
 
   // ── 내 우표 목록 ─────────────────────────────────────────
   const listCount = el('span', { class: 'list-count', 'data-testid': 'my-list-count' }, '0 / 20');
+  const storageUsage = el('span', { class: 'list-storage', 'data-testid': 'my-storage-usage' });
   const clearAllButton = el(
     'button',
     {
@@ -454,6 +462,38 @@ export function renderMySoundsView(): View {
       onclick: () => void handleClearAll(),
     },
     t('my.clearAll'),
+  );
+  const searchInput = el('input', {
+    type: 'search',
+    id: 'my-search',
+    class: 'text-input my-search',
+    placeholder: t('my.searchPlaceholder'),
+    autocomplete: 'off',
+    'data-testid': 'my-search',
+  });
+  const sortSelect = el(
+    'select',
+    { id: 'my-sort', class: 'text-input my-sort', 'data-testid': 'my-sort' },
+    el('option', { value: 'newest' }, t('my.sortNewest')),
+    el('option', { value: 'oldest' }, t('my.sortOldest')),
+    el('option', { value: 'title' }, t('my.sortTitle')),
+    el('option', { value: 'duration' }, t('my.sortDuration')),
+  );
+  const myTools = el(
+    'div',
+    { class: 'my-tools' },
+    el(
+      'div',
+      { class: 'my-tool-field my-tool-search' },
+      el('label', { class: 'sr-only', for: 'my-search' }, t('my.searchLabel')),
+      searchInput,
+    ),
+    el(
+      'div',
+      { class: 'my-tool-field my-tool-sort' },
+      el('label', { class: 'sr-only', for: 'my-sort' }, t('my.sortLabel')),
+      sortSelect,
+    ),
   );
   const listStatus = el('p', { class: 'list-status', 'data-testid': 'my-list-status' });
   const listRoot = el('ul', { class: 'my-list', 'data-testid': 'my-sound-list' });
@@ -478,7 +518,14 @@ export function renderMySoundsView(): View {
   const listCard = el(
     'section',
     { class: 'my-card list-card', 'aria-labelledby': 'list-heading' },
-    el('div', { class: 'card-head' }, listHeading, el('div', { class: 'list-head-right' }, listCount, clearAllButton)),
+    el(
+      'div',
+      { class: 'card-head' },
+      listHeading,
+      el('div', { class: 'list-head-right' }, listCount, clearAllButton),
+    ),
+    el('p', { class: 'list-storage-row' }, storageUsage),
+    myTools,
     listStatus,
     posterWrap,
     listRoot,
@@ -506,6 +553,16 @@ export function renderMySoundsView(): View {
 
   // ── 화면 상태 ───────────────────────────────────────────
   let mounted = true;
+  let searchQuery = '';
+  let sortBy: 'newest' | 'oldest' | 'title' | 'duration' = 'newest';
+  searchInput.addEventListener('input', () => {
+    searchQuery = searchInput.value;
+    renderList();
+  });
+  sortSelect.addEventListener('change', () => {
+    sortBy = sortSelect.value as typeof sortBy;
+    renderList();
+  });
   let phase: Phase = 'idle';
   let micDisabled = false;
   let errorMessage = '';
@@ -1050,7 +1107,14 @@ export function renderMySoundsView(): View {
     if (!mounted) return;
     const currentLang = getLanguage();
     const records = store.state.mySounds;
+    const totalBytes = records.reduce((sum, item) => sum + Math.max(0, item.sizeBytes), 0);
+    const totalKb = totalBytes > 0 ? Math.max(1, Math.round(totalBytes / 1024)) : 0;
     listCount.textContent = `${records.length} / ${MY_SOUND_LIMITS.maxCount}`;
+    storageUsage.textContent = t('my.storageUsage', {
+      kb: totalKb,
+      count: records.length,
+      max: MY_SOUND_LIMITS.maxCount,
+    });
     clearAllButton.disabled = records.length === 0 || !store.state.idbAvailable;
     posterWrap.hidden = records.length === 0 || !store.state.idbAvailable;
     posterButton.disabled = records.length === 0;
@@ -1066,15 +1130,42 @@ export function renderMySoundsView(): View {
     if (!store.state.idbAvailable) {
       listStatus.hidden = false;
       listStatus.textContent = t('my.idbUnavailable');
-    } else if (records.length === 0) {
+      return;
+    }
+    if (records.length === 0) {
       listStatus.hidden = false;
       listStatus.textContent = t('my.listEmpty');
-    } else {
-      listStatus.hidden = true;
-      listStatus.textContent = '';
+      return;
     }
 
-    for (const record of records) {
+    const query = searchQuery.trim().toLowerCase();
+    const filtered = records.filter((record) => {
+      if (!query) return true;
+      const haystack = [
+        record.title,
+        record.description,
+        record.placeNote,
+        ...record.tags,
+        ...record.tags.map((tag) => mySoundTagLabel(tag, currentLang)),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(query);
+    });
+    const visible = filtered.slice();
+    if (sortBy === 'oldest') visible.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+    else if (sortBy === 'title') visible.sort((a, b) => a.title.localeCompare(b.title, currentLang === 'ko' ? 'ko' : 'en') || b.createdAt - a.createdAt);
+    else if (sortBy === 'duration') visible.sort((a, b) => b.durationSec - a.durationSec || b.createdAt - a.createdAt);
+
+    if (visible.length === 0) {
+      listStatus.hidden = false;
+      listStatus.textContent = t('my.filterEmpty');
+      return;
+    }
+    listStatus.hidden = true;
+    listStatus.textContent = '';
+
+    for (const record of visible) {
       const url = urlForRecord(record);
       const playButton = el(
         'button',
@@ -1121,6 +1212,18 @@ export function renderMySoundsView(): View {
             {
               type: 'button',
               class: 'btn btn-ghost btn-small',
+              'data-testid': 'my-trim',
+              'aria-label': t('my.trimAria', { title: record.title }),
+              onclick: () => openTrimModal(record),
+            },
+            icon('trim', 16),
+            el('span', {}, t('my.trim')),
+          ),
+          el(
+            'button',
+            {
+              type: 'button',
+              class: 'btn btn-ghost btn-small',
               'data-testid': 'my-edit',
               'aria-label': t('my.editAria', { title: record.title }),
               onclick: () => openEditModal(record),
@@ -1157,6 +1260,129 @@ export function renderMySoundsView(): View {
       listRoot.appendChild(item);
     }
     refreshPlaybackUI();
+  }
+
+  function openTrimModal(record: MySoundRecord): void {
+    const max = Math.max(1, Math.round(record.durationSec * 10) / 10);
+    const startInput = el('input', {
+      type: 'range',
+      id: 'trim-start',
+      class: 'volume-range',
+      min: '0',
+      max: String(max),
+      step: '0.1',
+      value: '0',
+      'data-testid': 'trim-start',
+    });
+    const endInput = el('input', {
+      type: 'range',
+      id: 'trim-end',
+      class: 'volume-range',
+      min: '0',
+      max: String(max),
+      step: '0.1',
+      value: String(max),
+      'data-testid': 'trim-end',
+    });
+    const lengthText = el('p', { class: 'trim-length', 'data-testid': 'trim-length', 'aria-live': 'polite' });
+    const errorEl = el('p', { class: 'form-error', role: 'alert', 'data-testid': 'trim-error', hidden: true });
+    let busy = false;
+
+    function spanNow(): number {
+      return Math.max(0, Math.round((Number(endInput.value) - Number(startInput.value)) * 10) / 10);
+    }
+    function syncTrim(): void {
+      const span = spanNow();
+      lengthText.textContent = t('my.trimLength', { n: span.toFixed(1) });
+    }
+    startInput.addEventListener('input', () => {
+      if (Number(startInput.value) > Number(endInput.value)) endInput.value = startInput.value;
+      errorEl.hidden = true;
+      syncTrim();
+    });
+    endInput.addEventListener('input', () => {
+      if (Number(endInput.value) < Number(startInput.value)) startInput.value = endInput.value;
+      errorEl.hidden = true;
+      syncTrim();
+    });
+    syncTrim();
+
+    const body = el(
+      'div',
+      { class: 'trim-body' },
+      el('p', { class: 'trim-desc' }, t('my.trimDesc')),
+      el(
+        'div',
+        { class: 'trim-field' },
+        el('label', { for: 'trim-start' }, `${t('my.trimStart')} `, el('span', { 'data-testid': 'trim-start-value' }, '0.0')),
+        startInput,
+      ),
+      el(
+        'div',
+        { class: 'trim-field' },
+        el('label', { for: 'trim-end' }, `${t('my.trimEnd')} `, el('span', { 'data-testid': 'trim-end-value' }, max.toFixed(1))),
+        endInput,
+      ),
+      lengthText,
+      errorEl,
+    );
+    const startValue = body.querySelector<HTMLElement>('[data-testid="trim-start-value"]');
+    const endValue = body.querySelector<HTMLElement>('[data-testid="trim-end-value"]');
+    const syncValues = () => {
+      if (startValue) startValue.textContent = Number(startInput.value).toFixed(1);
+      if (endValue) endValue.textContent = Number(endInput.value).toFixed(1);
+    };
+    startInput.addEventListener('input', syncValues);
+    endInput.addEventListener('input', syncValues);
+
+    openModal({
+      title: t('my.trimTitle'),
+      body,
+      size: 'sm',
+      testId: 'trim-modal',
+      actions: [
+        { label: t('common.cancel'), kind: 'secondary', testId: 'trim-cancel' },
+        {
+          label: t('my.trimSave'),
+          kind: 'primary',
+          testId: 'trim-save',
+          onClick: (close) => {
+            if (busy) return;
+            const start = Number(startInput.value);
+            const end = Number(endInput.value);
+            const span = Math.round((end - start) * 10) / 10;
+            if (span < 1) {
+              errorEl.hidden = false;
+              errorEl.textContent = t('my.trimTooShort');
+              return;
+            }
+            if (Math.abs(span - record.durationSec) < 0.05) {
+              errorEl.hidden = false;
+              errorEl.textContent = t('my.trimSame');
+              return;
+            }
+            busy = true;
+            errorEl.hidden = true;
+            void (async () => {
+              try {
+                stopIfPlayingId(record.id);
+                const trimmed = await trimAudioBlob(record.blob, start, end);
+                await store.replaceMySoundAudio(record.id, trimmed);
+                revokeRecordUrl(record.id);
+                close();
+                renderList();
+                showToast(t('my.trimSaved'), 'success');
+              } catch {
+                errorEl.hidden = false;
+                errorEl.textContent = t('my.trimError');
+              } finally {
+                busy = false;
+              }
+            })();
+          },
+        },
+      ],
+    });
   }
 
   async function handleDelete(record: MySoundRecord): Promise<void> {

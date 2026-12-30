@@ -13,6 +13,10 @@ export const UPDATES: UpdateEntry[] = [
   {
     date: '2026-12-30',
     items: [
+      '수업 모드(발표용 큰 화면·활동 타이머·모둠 순서)와 짧게·주제별로 바꿔 쓰는 수업안, 교과별 활용 팁, 활동지 자기 점검·‘같은 소리, 다른 감상’ 칸을 더했어요.',
+      '인터넷 없이 열어 인쇄하는 수업 꾸러미 HTML 내려받기와 나의 소리 포트폴리오 인쇄를 넣었어요.',
+      '내 우표 검색·정렬·녹음 다듬기, 우표첩·감상 노트·내 우표·설정을 파일 하나로 백업·복원하는 기능을 넣었어요.',
+      '테마 팩 오프라인 저장, 앱 설치 안내, 새 버전 알림, 기기 진단 정보, 글자 크기 아주 크게·고대비 보기, 자세히 듣기(0.75배속·구간 반복), 심화 나라 맞히기를 넣었어요.',
       '한국어와 English를 오갈 수 있는 언어 설정을 넣었어요. 화면 문구와 78개 우표의 제목·힌트·해설·감상 포인트를 영어로도 볼 수 있어요.',
       '테마 소리 팩 4종(바다 소리 12 · 숲과 새 12 · 도시의 하루 12 · 축제와 음악 12)을 새로 만들었어요. 홈의 테마 소리 팩에서 여행을 시작하고, 팩마다 12칸 우표첩을 기본 우표첩과 따로 모을 수 있어요.',
       '해설 카드와 우표 상세 창에 소리 감상 노트를 넣었어요. 들리는 요소 3가지와 떠오르는 장면을 적으면 이 기기에만 저장되고, 해설의 들어 볼 점과 비교할 수 있어요.',
@@ -30,6 +34,10 @@ export const UPDATES: UpdateEntry[] = [
       '10초 소리 우표 설계 문서 초안을 docs/design/sound-postcards.md에 작성했어요. 세계 10초 소리 우표 30개·라이선스/출처 스키마, 듣기·추리·우표첩, 내 10초 소리 로컬 녹음을 정리했어요.',
     ],
     itemsEn: [
+      'Added Classroom Mode (big-screen presenter, activity timer, group order), shorter and themed lesson variants, subject ideas, and worksheet self-check and “Same Sound, Different Listening” sections.',
+      'Added a Lesson Kit HTML download you can open and print without internet, plus a printable My Sound Portfolio.',
+      'Added search and sorting for My Sounds, recording trimming, and single-file backup and restore for your album, listening notes, My Sounds, and settings.',
+      'Added offline saving for theme packs, install guidance, new-version notices, device diagnostics, extra-large text and high contrast, Listen Closely (0.75× speed and section loop), and an optional country challenge.',
       'Added a language setting to switch between Korean and English. The interface and all 78 stamp titles, hints, explanations, and listening points are available in English too.',
       'Added four Theme Sound Packs (Ocean 12 · Forest & Birds 12 · City Day 12 · Festival & Music 12). Start a trip from the home screen and collect each 12-stamp album separately from the main album.',
       'Added Listening Notes to the explanation card and stamp details. Write three sound elements and a scene that comes to mind; notes stay on this device and can be compared with the explanation.',

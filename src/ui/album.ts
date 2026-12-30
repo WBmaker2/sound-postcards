@@ -162,9 +162,12 @@ export function renderAlbumView(params: URLSearchParams = new URLSearchParams())
     el('span', {}, t('album.mySounds')),
     myCountSpan,
   );
-  const offlinePanel: OfflinePackPanelController | null = isMain
-    ? createOfflinePackPanel({ compact: true, testIdPrefix: 'album-offline' })
-    : null;
+  const offlinePanel: OfflinePackPanelController = createOfflinePackPanel({
+    compact: true,
+    testIdPrefix: isMain ? 'album-offline' : 'theme-offline',
+    pack,
+    trackStore: isMain,
+  });
   const resetButton = el(
     'button',
     {
@@ -180,7 +183,7 @@ export function renderAlbumView(params: URLSearchParams = new URLSearchParams())
     'section',
     { class: 'album-actions', 'aria-label': t('album.actionsAria') },
     el('div', { class: 'album-actions-row' }, myLink, resetButton),
-    offlinePanel ? offlinePanel.element : null,
+    offlinePanel.element,
     isMain
       ? el('p', { class: 'album-reset-note' }, t('album.resetNoteMain'))
       : el('p', { class: 'album-reset-note', 'data-testid': 'theme-offline-note' }, t('album.resetNoteTheme')),
@@ -292,13 +295,13 @@ export function renderAlbumView(params: URLSearchParams = new URLSearchParams())
   const unsubscribe = store.subscribe(() => {
     myCountSpan.textContent = `(${store.state.mySounds.length})`;
   });
-  if (offlinePanel) void offlinePanel.refreshStatus();
+  void offlinePanel.refreshStatus();
 
   return {
     el: root,
     cleanup() {
       unsubscribe();
-      offlinePanel?.destroy();
+      offlinePanel.destroy();
     },
   };
 }

@@ -6,15 +6,17 @@ import {
   type PackCacheProgress,
 } from '../app/offline';
 import { stampsPack } from '../data/stamps-pack';
+import type { StampPack } from '../domain/types';
 import { t } from '../i18n';
 import { el, icon } from './dom';
-
-const TOTAL = stampsPack.stamps.length;
-const urls = packAudioUrls(stampsPack);
 
 export interface OfflinePackPanelOptions {
   compact?: boolean;
   testIdPrefix?: string;
+  /** 저장할 팩 (기본: 기본 팩 30개) */
+  pack?: StampPack;
+  /** 기본 팩 상태를 설정 화면과 공유할지 (테마 팩은 false) */
+  trackStore?: boolean;
 }
 
 export interface OfflinePackPanelController {
@@ -30,6 +32,11 @@ export interface OfflinePackPanelController {
 export function createOfflinePackPanel(options: OfflinePackPanelOptions = {}): OfflinePackPanelController {
   const prefix = options.testIdPrefix ?? 'offline';
   const compact = options.compact === true;
+  const pack = options.pack ?? stampsPack;
+  const trackStore = options.trackStore !== false;
+  const TOTAL = pack.stamps.length;
+  const urls = packAudioUrls(pack);
+  const sizeMb = (Math.max(1, TOTAL) * 0.06).toFixed(1).replace(/\.0$/, '');
 
   let supported: boolean | null = null;
   let cachedCount = 0;
@@ -40,7 +47,7 @@ export function createOfflinePackPanel(options: OfflinePackPanelOptions = {}): O
   let destroyed = false;
 
   const statusText = el('p', { class: 'offline-status', 'data-testid': `${prefix}-status` }, t('offline.checking'));
-  const sizeNote = el('p', { class: 'offline-size-note' }, t('offline.sizeNote'));
+  const sizeNote = el('p', { class: 'offline-size-note' }, t('offline.sizeNote', { total: TOTAL, mb: sizeMb }));
   const progressFill = el('div', { class: 'progress-fill' });
   const progressBar = el(
     'div',
@@ -137,7 +144,7 @@ export function createOfflinePackPanel(options: OfflinePackPanelOptions = {}): O
       if (cachedCount >= TOTAL) {
         statusText.textContent = t('offline.countStatus', { cached: cachedCount, total: TOTAL });
         button.disabled = true;
-        labelSpan.textContent = t('offline.allSavedBtn');
+        labelSpan.textContent = t('offline.allSavedBtn', { total: TOTAL });
         iconWrap.replaceChildren(icon('check', 20));
       } else if (failedUrls.length > 0) {
         statusText.textContent = t('offline.countStatus', { cached: cachedCount, total: TOTAL });
@@ -165,7 +172,7 @@ export function createOfflinePackPanel(options: OfflinePackPanelOptions = {}): O
     supported = result.supported;
     if (result.supported) {
       cachedCount = result.statuses.filter(Boolean).length;
-      store.setPackCacheCount(cachedCount, cachedCount === TOTAL);
+      if (trackStore) store.setPackCacheCount(cachedCount, cachedCount === TOTAL);
     }
     paint();
   }
@@ -201,13 +208,13 @@ export function createOfflinePackPanel(options: OfflinePackPanelOptions = {}): O
     if (destroyed) return;
     if (status.supported) {
       cachedCount = status.statuses.filter(Boolean).length;
-      store.setPackCacheCount(cachedCount, cachedCount === TOTAL);
+      if (trackStore) store.setPackCacheCount(cachedCount, cachedCount === TOTAL);
     } else {
       cachedCount = Math.min(TOTAL, Math.max(previousCached, previousCached + outcome.done));
     }
     failedUrls = outcome.failed;
     if (failedUrls.length === 0 && cachedCount >= TOTAL) {
-      message = t('offline.msgAll');
+      message = t('offline.msgAll', { total: TOTAL });
     } else if (failedUrls.length > 0) {
       message = t('offline.msgPartial', { cached: cachedCount, failed: failedUrls.length });
     } else {

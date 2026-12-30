@@ -1,4 +1,15 @@
 import { confirmModal } from '../app/modal';
+import {
+  collectDiagnostics,
+  copyTextToClipboard,
+  formatDiagnostics,
+} from '../app/diagnostics';
+import {
+  getInstallState,
+  initInstallPrompt,
+  promptInstall,
+  subscribeInstall,
+} from '../app/install';
 import { navigate } from '../app/router';
 import { effectiveReducedMotion, store } from '../app/store';
 import { showToast } from '../app/toast';
@@ -6,6 +17,7 @@ import type { View } from '../app/view';
 import { stampsPack } from '../data/stamps-pack';
 import { MY_SOUND_LIMITS } from '../domain/my-sounds';
 import type { Settings } from '../domain/types';
+import { downloadBlob } from '../export/card';
 import { t } from '../i18n';
 import { STORAGE_KEYS, collectionKey } from '../storage/local';
 import { el, icon } from './dom';
@@ -46,6 +58,7 @@ function segmented<T extends string>(
 }
 
 export function renderSettingsView(): View {
+  initInstallPrompt();
   const root = el('div', { class: 'view view-settings' });
   const container = el('div', { class: 'container narrow-container' });
   root.appendChild(container);
@@ -105,6 +118,7 @@ export function renderSettingsView(): View {
     [
       { value: 'md', label: t('settings.fontMd') },
       { value: 'lg', label: t('settings.fontLg') },
+      { value: 'xl', label: t('settings.fontXl') },
     ],
     store.state.settings.fontSize,
     'font-size',
@@ -148,6 +162,16 @@ export function renderSettingsView(): View {
     },
   });
   const motionHint = el('p', { class: 'field-hint', id: 'motion-hint' });
+  const contrastInput = el('input', {
+    type: 'checkbox',
+    id: 'setting-high-contrast',
+    class: 'switch-input',
+    checked: store.state.settings.highContrast,
+    'data-testid': 'high-contrast-toggle',
+    onchange: () => {
+      store.updateSettings({ highContrast: contrastInput.checked });
+    },
+  });
   content.appendChild(
     el(
       'section',
@@ -157,6 +181,21 @@ export function renderSettingsView(): View {
       el('p', { class: 'field-hint' }, t('settings.languageHint')),
       fontSeg.fieldset,
       themeSeg.fieldset,
+      el(
+        'div',
+        { class: 'setting-field switch-field' },
+        el(
+          'label',
+          { class: 'switch-label', for: 'setting-high-contrast' },
+          el(
+            'span',
+            { class: 'switch-text' },
+            el('span', { class: 'switch-title' }, t('settings.highContrastTitle')),
+            el('span', { class: 'switch-desc' }, t('settings.highContrastDesc')),
+          ),
+          contrastInput,
+        ),
+      ),
       el(
         'div',
         { class: 'setting-field switch-field' },
@@ -185,6 +224,51 @@ export function renderSettingsView(): View {
       el('h2', { id: 'settings-offline-heading' }, t('settings.offlineHeading')),
       el('p', { class: 'field-hint' }, t('settings.offlineDesc')),
       offlinePanel.element,
+    ),
+  );
+
+  // ── 앱 설치 ──────────────────────────────────────────────
+  const installBody = el('div', { class: 'install-body', 'data-testid': 'install-body' });
+  function paintInstall(): void {
+    const state = getInstallState();
+    if (state.installed) {
+      installBody.replaceChildren(
+        el('p', { class: 'install-status', 'data-testid': 'install-installed' }, icon('check', 18), t('settings.installedBadge')),
+      );
+      return;
+    }
+    if (state.canPrompt) {
+      installBody.replaceChildren(
+        el(
+          'button',
+          {
+            type: 'button',
+            class: 'btn btn-secondary',
+            'data-testid': 'settings-install',
+            onclick: () => {
+              void promptInstall().then((outcome) => {
+                if (outcome === 'accepted') showToast(t('settings.installDone'), 'success');
+                paintInstall();
+              });
+            },
+          },
+          icon('install', 18),
+          t('settings.installBtn'),
+        ),
+      );
+      return;
+    }
+    installBody.replaceChildren(el('p', { class: 'field-hint install-unavailable' }, t('settings.installUnavailable')));
+  }
+  paintInstall();
+  const unsubscribeInstall = subscribeInstall(paintInstall);
+  content.appendChild(
+    el(
+      'section',
+      { class: 'settings-card', 'aria-labelledby': 'settings-install-heading' },
+      el('h2', { id: 'settings-install-heading' }, t('settings.installHeading')),
+      el('p', { class: 'field-hint' }, t('settings.installDesc')),
+      installBody,
     ),
   );
 
@@ -227,7 +311,12 @@ export function renderSettingsView(): View {
       el('h2', { id: 'settings-my-heading' }, t('settings.myHeading')),
       myCountText,
       el('p', { class: 'field-hint' }, t('settings.myDesc')),
-      clearMyButton,
+      el(
+        'div',
+        { class: 'settings-actions' },
+        clearMyButton,
+        el('a', { class: 'btn btn-secondary', href: '#/portfolio', 'data-testid': 'settings-portfolio' }, t('my.portfolioBtn')),
+      ),
     ),
   );
 
@@ -286,6 +375,163 @@ export function renderSettingsView(): View {
     ),
   );
 
+  // ── 백업과 복원 ──────────────────────────────────────────
+  let exportingBackup = false;
+  let importingBackup = false;
+  const backupFileInput = el('input', {
+    type: 'file',
+    id: 'settings-backup-file',
+    class: 'sr-only',
+    accept: '.json,application/json',
+    'aria-label': t('settings.backupImport'),
+    'data-testid': 'settings-backup-file',
+    tabindex: '-1',
+  });
+  const backupExportButton = el(
+    'button',
+    {
+      type: 'button',
+      class: 'btn btn-secondary',
+      'data-testid': 'settings-backup-export',
+      onclick: () => {
+        if (exportingBackup) return;
+        exportingBackup = true;
+        void (async () => {
+          try {
+            const text = await store.exportBackup();
+            const blob = new Blob([text], { type: 'application/json' });
+            const now = new Date();
+            const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+            downloadBlob(blob, `sound-postcards-backup-${stamp}.json`);
+            showToast(t('settings.backupToastExported'), 'success');
+          } catch {
+            showToast(t('settings.backupError'), 'error');
+          } finally {
+            exportingBackup = false;
+          }
+        })();
+      },
+    },
+    icon('download', 18),
+    t('settings.backupExport'),
+  );
+  const backupImportButton = el(
+    'button',
+    {
+      type: 'button',
+      class: 'btn btn-secondary',
+      'data-testid': 'settings-backup-import',
+      onclick: () => backupFileInput.click(),
+    },
+    icon('download', 18),
+    t('settings.backupImport'),
+  );
+  backupFileInput.addEventListener('change', () => {
+    const file = backupFileInput.files?.[0] ?? null;
+    if (!file || importingBackup) {
+      backupFileInput.value = '';
+      return;
+    }
+    importingBackup = true;
+    void (async () => {
+      try {
+        const text = await file.text();
+        const summary = await store.previewBackup(text);
+        if (!summary) {
+          showToast(t('settings.backupError'), 'error');
+          return;
+        }
+        const ok = await confirmModal({
+          title: t('settings.backupConfirmTitle'),
+          body: t('settings.backupConfirmBody', { summary: t('settings.backupSummary', summary) }),
+          confirmLabel: t('settings.backupConfirm'),
+          cancelLabel: t('common.cancel'),
+          danger: true,
+          testId: 'settings-backup',
+        });
+        if (!ok) return;
+        const result = await store.importBackup(text);
+        if (!result.ok) {
+          showToast(t('settings.backupError'), 'error');
+          return;
+        }
+        navigate('#/settings');
+        showToast(t('settings.backupToastImported'), 'success');
+      } catch {
+        showToast(t('settings.backupError'), 'error');
+      } finally {
+        importingBackup = false;
+        backupFileInput.value = '';
+      }
+    })();
+  });
+  content.appendChild(
+    el(
+      'section',
+      { class: 'settings-card', 'aria-labelledby': 'settings-backup-heading' },
+      el('h2', { id: 'settings-backup-heading' }, t('settings.backupTitle')),
+      el('p', { class: 'field-hint' }, t('settings.backupDesc')),
+      el('div', { class: 'settings-actions' }, backupExportButton, backupImportButton),
+      backupFileInput,
+    ),
+  );
+
+  // ── 기기 진단 정보 ───────────────────────────────────────
+  let diagnosticsLoaded = false;
+  let diagnosticsLoading = false;
+  let diagnosticsText = '';
+  const diagList = el('dl', { class: 'data-dl diagnostics-dl' });
+  const diagPre = el('pre', { class: 'diagnostics-text', 'data-testid': 'settings-diagnostics-text' });
+  const diagOutput = el('div', { class: 'diagnostics-output', hidden: true }, diagList, diagPre);
+  const diagCopyButton = el(
+    'button',
+    {
+      type: 'button',
+      class: 'btn btn-secondary btn-small',
+      'data-testid': 'settings-diagnostics-copy',
+      onclick: () => {
+        void (async () => {
+          if (!diagnosticsLoaded) await loadDiagnostics();
+          const ok = await copyTextToClipboard(diagnosticsText);
+          showToast(ok ? t('settings.diagnosticsCopied') : t('settings.diagnosticsCopyError'), ok ? 'success' : 'error');
+        })();
+      },
+    },
+    icon('copy', 18),
+    t('settings.diagnosticsCopy'),
+  );
+  async function loadDiagnostics(): Promise<void> {
+    if (diagnosticsLoading || diagnosticsLoaded) return;
+    diagnosticsLoading = true;
+    const info = await collectDiagnostics();
+    const { rows, text } = formatDiagnostics(info);
+    diagnosticsText = text;
+    diagList.replaceChildren(...rows.map((row) => el('div', {}, el('dt', {}, row.label), el('dd', {}, row.value))));
+    diagPre.textContent = text;
+    diagOutput.hidden = false;
+    diagnosticsLoaded = true;
+    diagnosticsLoading = false;
+  }
+  const diagDetails = el(
+    'details',
+    { class: 'diagnostics', 'data-testid': 'settings-diagnostics' },
+    el('summary', { class: 'diagnostics-summary', 'data-testid': 'settings-diagnostics-show' }, t('settings.diagnosticsShow')),
+    el('p', { class: 'field-hint' }, t('settings.diagnosticsDesc')),
+    diagOutput,
+    el('div', { class: 'settings-actions' }, diagCopyButton),
+  );
+  diagDetails.addEventListener('toggle', () => {
+    if (diagDetails.open) void loadDiagnostics();
+  });
+  content.appendChild(
+    el(
+      'section',
+      { class: 'settings-card', 'aria-labelledby': 'settings-diagnostics-heading' },
+      el('h2', { id: 'settings-diagnostics-heading' }, t('settings.diagnosticsTitle')),
+      diagDetails,
+    ),
+  );
+
   // ── 앱 정보 ──────────────────────────────────────────────
   content.appendChild(
     el(
@@ -315,6 +561,12 @@ export function renderSettingsView(): View {
         ),
         el(
           'a',
+          { class: 'btn btn-secondary', href: '#/classroom', 'data-testid': 'settings-classroom' },
+          icon('users', 18),
+          t('settings.classroom'),
+        ),
+        el(
+          'a',
           { class: 'btn btn-secondary', href: '#/calendar' },
           icon('calendar', 18),
           t('settings.calendar'),
@@ -334,6 +586,7 @@ export function renderSettingsView(): View {
     for (const input of fontSeg.inputs) input.checked = input.value === s.fontSize;
     for (const input of themeSeg.inputs) input.checked = input.value === s.theme;
     for (const input of langSeg.inputs) input.checked = input.value === s.language;
+    contrastInput.checked = s.highContrast;
     motionInput.checked = s.reducedMotion;
 
     const systemMotion = effectiveReducedMotion({ ...s, reducedMotion: false });
@@ -356,6 +609,7 @@ export function renderSettingsView(): View {
     el: root,
     cleanup() {
       unsubscribe();
+      unsubscribeInstall();
       offlinePanel.destroy();
     },
   };

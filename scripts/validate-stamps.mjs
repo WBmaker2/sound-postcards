@@ -154,6 +154,17 @@ function checkPack(pack, options) {
     if (size > MAX_BYTES) err(`${label}/${id}: 오디오 파일이 ${MAX_BYTES / 1024}KB를 넘습니다 (${size}B).`);
     if (size === 0) err(`${label}/${id}: 오디오 파일이 비어 있습니다.`);
 
+    // Opus를 지원하지 않는 브라우저(iOS Safari 등)용 AAC(.m4a) 대체 파일도 함께 확인한다.
+    const fallbackPath = audioPath.replace(/\.(ogg|mp3)$/, '.m4a');
+    if (!existsSync(fallbackPath)) {
+      err(`${label}/${id}: AAC 대체 파일이 없습니다 — public${stamp.audioSrc.replace(/\.(ogg|mp3)$/, '.m4a')} (npm run audio:fallbacks)`);
+    } else {
+      const fallbackSize = statSync(fallbackPath).size;
+      totalAudioBytes += fallbackSize;
+      if (fallbackSize > MAX_BYTES) err(`${label}/${id}: AAC 대체 파일이 ${MAX_BYTES / 1024}KB를 넘습니다 (${fallbackSize}B).`);
+      if (fallbackSize === 0) err(`${label}/${id}: AAC 대체 파일이 비어 있습니다.`);
+    }
+
     // ffprobe가 있으면 실제 길이·채널·코덱 확인 (같은 파일은 한 번만 검사)
     if (options.probed.has(stamp.audioSrc)) return;
     options.probed.add(stamp.audioSrc);

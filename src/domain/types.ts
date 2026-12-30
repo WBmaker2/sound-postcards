@@ -72,8 +72,10 @@ export type Collection = {
 
 export type Settings = {
   volume: number;
-  fontSize: 'md' | 'lg';
+  fontSize: 'md' | 'lg' | 'xl';
   theme: 'light' | 'dark';
+  /** 고대비 보기: 더 진한 색과 굵은 테두리 */
+  highContrast: boolean;
   reducedMotion: boolean;
   /** UI·우표 해설 언어 (한국어 / English) */
   language: 'ko' | 'en';

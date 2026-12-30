@@ -3,6 +3,7 @@ import { t, setLanguage } from '../i18n';
 import { MAIN_PACK_ID, THEME_PACKS } from '../data/theme-packs';
 import { stampsPack } from '../data/stamps-pack';
 import { addStamp, emptyCollection, regionProgress, totalCollected, type RegionProgress } from '../domain/collection';
+import { parseBackup, serializeBackup, type BackupData } from '../domain/backup';
 import { buildNote, emptyNote, normalizeNotesMap, type ListenNote, type ListenNotesMap } from '../domain/notes';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../domain/settings';
 import { sortMySounds } from '../domain/my-sounds';
@@ -84,6 +85,7 @@ function applyDocumentSettings(): void {
   root.dataset.theme = state.settings.theme;
   root.dataset.fontSize = state.settings.fontSize;
   root.dataset.motion = effectiveReducedMotion() ? 'reduce' : 'full';
+  root.dataset.contrast = state.settings.highContrast ? 'high' : 'normal';
   root.lang = state.settings.language === 'en' ? 'en' : 'ko';
   setLanguage(state.settings.language);
   const meta = document.querySelector('meta[name="theme-color"]');
@@ -113,6 +115,22 @@ async function ensureIdbStore(): Promise<MySoundsStore | null> {
 function notifyAfterIdbChange(): void {
   state.mySounds = sortMySounds(state.mySounds);
   notify();
+}
+
+async function parseBackupForStore(text: string) {
+  const mainIds = stampsPack.stamps.map((stamp) => stamp.id);
+  const themeIds: Record<string, string[]> = {};
+  for (const pack of THEME_PACKS) themeIds[pack.packId] = pack.stamps.map((stamp) => stamp.id);
+  return parseBackup(text, { mainIds, themeIds });
+}
+
+function backupSummaryOf(data: BackupData): { stamps: number; themeStamps: number; notes: number; mySounds: number } {
+  return {
+    stamps: data.collections.main.stampIds.length,
+    themeStamps: Object.values(data.collections.themes).reduce((sum, col) => sum + col.stampIds.length, 0),
+    notes: Object.keys(data.notes).length,
+    mySounds: data.mySounds.length,
+  };
 }
 
 function collectionForPack(packId: string): Collection {
@@ -335,6 +353,85 @@ export const store = {
     await idb.clear();
     state.mySounds = [];
     notify();
+  },
+
+  /** 녹음 다듬기: 같은 메타데이터에 오디오 Blob·길이·용량·형식만 바꾼다. */
+  async replaceMySoundAudio(
+    id: string,
+    audio: { blob: Blob; durationSec: number; mime: string; sizeBytes: number },
+  ): Promise<MySoundRecord> {
+    const idb = await ensureIdbStore();
+    if (!idb) throw new Error('IndexedDB를 사용할 수 없어요.');
+    const existing = await idb.get(id);
+    if (!existing) throw new Error('내 우표를 찾지 못했어요.');
+    const updated: MySoundRecord = {
+      ...existing,
+      blob: audio.blob,
+      durationSec: audio.durationSec,
+      mime: audio.mime,
+      sizeBytes: audio.sizeBytes,
+    };
+    await idb.put(updated);
+    state.mySounds = state.mySounds.map((item) => (item.id === updated.id ? updated : item));
+    notifyAfterIdbChange();
+    return updated;
+  },
+
+  // ── 백업·복원 (기기 안에서만 처리) ───────────────────────
+  async exportBackup(): Promise<string> {
+    if (!state.mySoundsLoaded) await store.loadMySounds();
+    const data: BackupData = {
+      settings: state.settings,
+      collections: {
+        main: state.collection,
+        themes: Object.fromEntries(THEME_PACKS.map((pack) => [pack.packId, collectionForPack(pack.packId)])),
+      },
+      notes: state.notes,
+      mySounds: state.mySounds,
+    };
+    return serializeBackup(data);
+  },
+
+  /** 백업 파일을 적용하기 전에 요약을 확인한다. 잘못된 파일이면 null. */
+  async previewBackup(text: string): Promise<{ stamps: number; themeStamps: number; notes: number; mySounds: number } | null> {
+    const parsed = await parseBackupForStore(text);
+    return parsed.ok ? backupSummaryOf(parsed.data) : null;
+  },
+
+  /** 백업 파일을 검증한 뒤 기기의 앱 데이터를 통째로 바꾼다. 실패하면 기존 데이터를 건드리지 않는다. */
+  async importBackup(text: string): Promise<{ ok: true; summary: { stamps: number; themeStamps: number; notes: number; mySounds: number } } | { ok: false }> {
+    const parsed = await parseBackupForStore(text);
+    if (!parsed.ok) return { ok: false };
+    const data = parsed.data;
+    const idb = data.mySounds.length > 0 ? await ensureIdbStore() : idbStore ?? (await ensureIdbStore());
+    if (data.mySounds.length > 0 && !idb) return { ok: false };
+
+    // 저장: localStorage
+    state.settings = data.settings;
+    state.collection = data.collections.main;
+    state.themeCollections = {};
+    for (const pack of THEME_PACKS) {
+      state.themeCollections[pack.packId] = data.collections.themes[pack.packId] ?? emptyCollection();
+    }
+    state.notes = data.notes;
+    saveSettings(storage, state.settings);
+    saveCollection(storage, state.collection);
+    for (const pack of THEME_PACKS) {
+      saveCollectionAt(storage, collectionKey(pack.packId, MAIN_PACK_ID), state.themeCollections[pack.packId]);
+    }
+    writeJson(storage, STORAGE_KEYS.notes, state.notes);
+
+    // 저장: IndexedDB 내 우표 교체
+    if (idb) {
+      await idb.clear();
+      for (const record of data.mySounds) await idb.put(record);
+    }
+    state.mySounds = sortMySounds(data.mySounds);
+    state.mySoundsLoaded = true;
+    applyDocumentSettings();
+    notify();
+
+    return { ok: true, summary: backupSummaryOf(data) };
   },
 };
 

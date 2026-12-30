@@ -9,6 +9,18 @@ export interface TeacherStep {
   tips: string[];
 }
 
+export interface TeacherVariant {
+  name: string;
+  time: string;
+  summary: string;
+  items: string[];
+}
+
+export interface TeacherSubjectTip {
+  subject: string;
+  tip: string;
+}
+
 export interface TeacherWorksheet {
   kicker: string;
   title: string;
@@ -22,6 +34,10 @@ export interface TeacherWorksheet {
   rows: Array<{ label: string; lines: number }>;
   questionsTitle: string;
   questions: string[];
+  compareTitle: string;
+  comparePrompt: string;
+  selfChecksTitle: string;
+  selfChecks: string[];
   summaryTitle: string;
   summaryPrompt: string;
 }
@@ -32,8 +48,9 @@ export interface TeacherContent {
   kicker: string;
   title: string;
   lead: string;
-  actions: { today: string; trip: string; my: string; print: string };
+  actions: { today: string; trip: string; my: string; print: string; classroom: string; kit: string };
   printNote: string;
+  kitNote: string;
   goalsHeading: string;
   goalsTitle: string;
   goals: string[];
@@ -41,6 +58,10 @@ export interface TeacherContent {
   info: Array<{ term: string; text: string }>;
   flowHeading: string;
   steps: TeacherStep[];
+  variantsHeading: string;
+  variants: TeacherVariant[];
+  subjectsHeading: string;
+  subjects: TeacherSubjectTip[];
   careHeading: string;
   careCols: Array<{ title: string; items: string[] }>;
   extendHeading: string;
@@ -56,9 +77,18 @@ export const TEACHER_CONTENT: Record<Language, TeacherContent> = {
     kicker: '교실에서 바로 쓰는 40분 수업',
     title: '세계의 10초 소리를 듣고, 우리 교실의 10초 소리를 기록해요',
     lead: '‘10초 소리 우표’는 세계의 짧은 현장음을 듣고 권역을 추리해 우표처럼 모으는 듣기 활동 앱이에요. 정답을 맞히지 못해도 해설을 보면 우표가 붙기 때문에, 점수 경쟁 없이 소리에 집중하고 서로의 감상을 나눌 수 있어요.',
-    actions: { today: '오늘의 우표 열기', trip: '세계 소리 여행 열기', my: '내 소리 기록 열기', print: '활동지 인쇄 / PDF로 저장' },
+    actions: {
+      today: '오늘의 우표 열기',
+      trip: '세계 소리 여행 열기',
+      my: '내 소리 기록 열기',
+      print: '활동지 인쇄 / PDF로 저장',
+      classroom: '수업 모드 열기',
+      kit: '수업 꾸러미 HTML 내려받기',
+    },
     printNote:
       '인쇄 창에서 프린터 대신 ‘PDF로 저장’을 고르면 활동지를 PDF 파일로 보관할 수 있어요. 인쇄할 때는 수업 카드와 버튼이 빠지고 활동지만 A4로 깔끔하게 나와요.',
+    kitNote:
+      '수업 꾸러미 HTML은 인터넷 없이 브라우저에서 열어 인쇄할 수 있는 수업안·활동지 파일이에요. 파일은 이 기기에서만 만들어지고 어디에도 전송되지 않아요.',
     goalsHeading: '배움 목표와 준비물',
     goalsTitle: '배움 목표',
     goals: [
@@ -133,6 +163,47 @@ export const TEACHER_CONTENT: Record<Language, TeacherContent> = {
         ],
       },
     ],
+    variantsHeading: '짧게·주제별로 바꿔 쓰기',
+    variants: [
+      {
+        name: '5분 워밍업',
+        time: '5분',
+        summary: '수업 시작이나 쉬는 시간 뒤에 귀를 여는 짧은 활동이에요.',
+        items: [
+          '오늘의 소리 우표를 함께 듣고 “무엇이 들렸나요?”에 한 가지씩 말해요.',
+          '권역을 하나 골라 손을 들거나 가리키게 하고, 정답과 해설은 한 줄만 읽어요.',
+          '소리를 못 듣는 학생은 힌트와 파형만 보고 참여해요.',
+        ],
+      },
+      {
+        name: '20분 활동',
+        time: '20분',
+        summary: '세계 소리 여행 5문제와 내 소리 녹음 1개를 묶은 짧은 수업이에요.',
+        items: [
+          '모둠별로 세계 소리 여행 5문제를 풀고 해설에서 들리는 요소를 찾아요. (12분)',
+          '모둠마다 교실 소리 1개를 10초 이내로 녹음해 ‘내 우표’로 저장해요. (6분)',
+          '가장 인상 깊었던 소리 한 가지를 모둠별로 나눠요. (2분)',
+        ],
+      },
+      {
+        name: '주제 수업',
+        time: '40분',
+        summary: '테마 소리 팩 하나를 골라 주제를 깊게 들여다보는 수업이에요.',
+        items: [
+          '바다 소리 12, 숲과 새 12, 도시의 하루 12, 축제와 음악 12 중 주제를 골라요.',
+          '테마 팩 우표를 들으며 “이 소리가 나는 장소는 어떤 모습일까?”를 상상해 그려요.',
+          '같은 테마의 내 소리를 1개 녹음해 테마 우표첩 옆에 붙여요.',
+        ],
+      },
+    ],
+    subjectsHeading: '교과별 활용 팁',
+    subjects: [
+      { subject: '국어', tip: '들리는 요소를 감각 형용사로 표현하고, 해설과 비교하며 “들은 대로 쓰기”를 해요.' },
+      { subject: '사회', tip: '권역을 추리한 근거를 말하고, 기후·생활 방식과 소리의 관계를 이야기해요.' },
+      { subject: '음악', tip: '소리의 세기·빠르기·겹침을 파형과 함께 살펴보고, 비슷한 리듬을 몸으로 표현해요.' },
+      { subject: '영어', tip: '영어 화면으로 바꿔 Listen / Hint / Listening point 문장을 읽고 따라 말해요.' },
+      { subject: '다문화', tip: '서로 다른 지역의 일상 소리를 존중하며 듣고, “같은 소리도 다르게 들릴 수 있다”를 나눠요.' },
+    ],
     careHeading: '배려와 안전 안내',
     careCols: [
       {
@@ -183,6 +254,15 @@ export const TEACHER_CONTENT: Record<Language, TeacherContent> = {
         '내가 직접 기록한 10초 소리를 소개해 보세요. (어디서, 무엇이 들렸나요?)',
         '틀렸지만 해설을 읽고 새로 알게 된 점을 적어 보세요.',
       ],
+      compareTitle: '같은 소리, 다른 감상',
+      comparePrompt: '같은 소리를 들은 친구와 떠오른 장면이 어떻게 달랐나요? 두 사람의 감상을 적어 보세요.',
+      selfChecksTitle: '스스로 점검해요',
+      selfChecks: [
+        '들리는 요소를 두 가지 이상 말하거나 적었다.',
+        '추측한 권역이나 장소의 근거를 한 문장으로 설명했다.',
+        '친구의 감상이 나와 달라도 존중하며 들었다.',
+        '녹음에 사람을 특정할 수 있는 내용을 담지 않았다.',
+      ],
       summaryTitle: '한 줄 정리',
       summaryPrompt: '오늘의 10초 소리 우표에서 기억에 남는 한 가지',
     },
@@ -194,9 +274,18 @@ export const TEACHER_CONTENT: Record<Language, TeacherContent> = {
     kicker: 'A ready-to-use 40-minute lesson',
     title: 'Listen to 10 seconds from the world, then record 10 seconds of your classroom',
     lead: 'Sound Postcards is a listening app where students hear short field sounds from around the world and guess their region to collect them like stamps. Because reading the explanation always earns the stamp, everyone can focus on listening and share what they noticed — no score competition.',
-    actions: { today: 'Open Today’s Stamp', trip: 'Open World Sound Trip', my: 'Open My Sounds', print: 'Print Worksheet / Save as PDF' },
+    actions: {
+      today: 'Open Today’s Stamp',
+      trip: 'Open World Sound Trip',
+      my: 'Open My Sounds',
+      print: 'Print Worksheet / Save as PDF',
+      classroom: 'Open Classroom Mode',
+      kit: 'Download Lesson Kit HTML',
+    },
     printNote:
       'In the print dialog, choose “Save as PDF” instead of a printer to keep the worksheet as a PDF. Printing hides the lesson card and buttons and prints only the worksheet on A4.',
+    kitNote:
+      'The Lesson Kit HTML is a lesson plan and worksheet you can open and print in a browser without internet. The file is made only on this device and never sent anywhere.',
     goalsHeading: 'Learning Goals & Materials',
     goalsTitle: 'Learning goals',
     goals: [
@@ -271,6 +360,47 @@ export const TEACHER_CONTENT: Record<Language, TeacherContent> = {
         ],
       },
     ],
+    variantsHeading: 'Shorten or Focus the Lesson',
+    variants: [
+      {
+        name: '5-Minute Warm-up',
+        time: '5 min',
+        summary: 'A quick listening warm-up at the start of class or after a break.',
+        items: [
+          'Listen to Today’s Sound Stamp together and have everyone name one thing they heard.',
+          'Have students point to or call out a region, then read just one line of the explanation.',
+          'Students who can’t hear the sound can join using the hint and waveform.',
+        ],
+      },
+      {
+        name: '20-Minute Activity',
+        time: '20 min',
+        summary: 'A short lesson combining the 5-question World Sound Trip with one recording.',
+        items: [
+          'Groups play the 5-question World Sound Trip and find sound elements in the explanations. (12 min)',
+          'Each group records one classroom sound within 10 seconds and saves it to My Sounds. (6 min)',
+          'Share one most memorable sound per group. (2 min)',
+        ],
+      },
+      {
+        name: 'Themed Lesson',
+        time: '40 min',
+        summary: 'Choose one Theme Sound Pack and explore a topic in depth.',
+        items: [
+          'Choose Ocean 12, Forest & Birds 12, City Day 12, or Festival & Music 12.',
+          'Listen to theme stamps and imagine: “What does the place where this sound happens look like?” Draw it.',
+          'Record one sound of your own on the same theme and add it beside the theme album.',
+        ],
+      },
+    ],
+    subjectsHeading: 'Subject Ideas',
+    subjects: [
+      { subject: 'Language arts', tip: 'Describe sounds with sensory words, then compare with the explanation in a “write what you heard” activity.' },
+      { subject: 'Social studies', tip: 'Explain the evidence for a region guess and discuss how climate and daily life relate to sounds.' },
+      { subject: 'Music', tip: 'Look at loudness, pace, and layers with the waveform, then express a similar rhythm with your body.' },
+      { subject: 'English', tip: 'Switch to English UI, read Listen / Hint / Listening point aloud, and repeat the sentences.' },
+      { subject: 'Multicultural education', tip: 'Listen respectfully to everyday sounds from other regions and share how “the same sound can be heard differently.”' },
+    ],
     careHeading: 'Inclusion & Safety Notes',
     careCols: [
       {
@@ -320,6 +450,15 @@ export const TEACHER_CONTENT: Record<Language, TeacherContent> = {
         'Which sound stayed with you most, and why?',
         'Introduce the 10-second sound you recorded. (Where was it, and what did you hear?)',
         'What did you learn from an explanation after a wrong guess?',
+      ],
+      compareTitle: 'Same Sound, Different Listening',
+      comparePrompt: 'How did the scene in your mind differ from a friend’s? Write both of your impressions.',
+      selfChecksTitle: 'Self-check',
+      selfChecks: [
+        'I named or wrote at least two things I heard.',
+        'I explained my region or place guess with one sentence of evidence.',
+        'I listened respectfully even when a friend’s impression differed from mine.',
+        'My recording contains nothing that could identify a person.',
       ],
       summaryTitle: 'One-line takeaway',
       summaryPrompt: 'One thing to remember from today’s Sound Postcards',

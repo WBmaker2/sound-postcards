@@ -1,4 +1,4 @@
-name: E2E (Playwright Chromium)
+name: E2E (Playwright Chromium·Firefox·WebKit)
 
 on:
   pull_request:
@@ -16,9 +16,11 @@ jobs:
       - run: npm ci
       # 한글 글꼴이 없으면 화면 글자 너비가 달라져 레이아웃 점검이 흔들릴 수 있어 설치한다
       - run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run validate:stamps
+      - run: npm run validate:content
       - run: npm run test:e2e
+      - run: npm run size:check
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

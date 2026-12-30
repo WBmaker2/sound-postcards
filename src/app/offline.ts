@@ -3,9 +3,32 @@ import type { StampPack } from '../domain/types';
 /** 서비스 워커·앱이 함께 쓰는 오디오 캐시 이름 */
 export const AUDIO_CACHE_NAME = 'sound-pack-v1';
 
-/** 우표 데이터의 /audio/stamps/... 경로를 배포 위치(base)에 맞는 절대 URL로 바꾼다. */
+let opusSupport: boolean | null = null;
+
+/** 이 브라우저가 Ogg Opus를 재생할 수 있는지 확인한다. (iOS Safari 등은 AAC 대체 파일을 쓴다) */
+export function supportsOggOpus(): boolean {
+  if (opusSupport !== null) return opusSupport;
+  try {
+    if (typeof document === 'undefined') {
+      opusSupport = true;
+    } else {
+      const probe = document.createElement('audio');
+      opusSupport = probe.canPlayType('audio/ogg; codecs="opus"') !== '';
+    }
+  } catch {
+    opusSupport = true;
+  }
+  return opusSupport;
+}
+
+/**
+ * 우표 데이터의 /audio/stamps/... 경로를 배포 위치(base)에 맞는 절대 URL로 바꾼다.
+ * Ogg Opus를 지원하지 않는 브라우저에서는 같은 이름의 .m4a(AAC) 대체 파일을 고른다.
+ */
 export function resolveAudioUrl(audioSrc: string): string {
-  return new URL(audioSrc.replace(/^\//, ''), document.baseURI).href;
+  let path = audioSrc;
+  if (!supportsOggOpus() && /\.(ogg|mp3)$/.test(path)) path = path.replace(/\.(ogg|mp3)$/, '.m4a');
+  return new URL(path.replace(/^\//, ''), document.baseURI).href;
 }
 
 export function packAudioUrls(pack: StampPack): string[] {
@@ -157,13 +180,24 @@ export async function cacheAudioPack(
   });
 }
 
-/** 빌드된 앱에서 서비스 워커를 등록한다 (개발 서버에서는 등록하지 않는다). */
-export async function registerServiceWorker(): Promise<void> {
+/**
+ * 빌드된 앱에서 서비스 워커를 등록한다 (개발 서버에서는 등록하지 않는다).
+ * 페이지를 연 뒤 새 서비스 워커가 활성화되어 제어권을 가져가면 onUpdate를 부른다(첫 설치 때는 부르지 않는다).
+ */
+export async function registerServiceWorker(onUpdate?: () => void): Promise<void> {
   if (!import.meta.env.PROD) return;
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   try {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let notified = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || notified) return;
+      notified = true;
+      onUpdate?.();
+    });
     const swUrl = new URL(`${import.meta.env.BASE_URL}sw.js`, document.baseURI).href;
-    await navigator.serviceWorker.register(swUrl);
+    const registration = await navigator.serviceWorker.register(swUrl);
+    if (hadController) void registration.update().catch(() => undefined);
   } catch (error) {
     console.warn('서비스 워커를 등록하지 못했어요.', error);
   }

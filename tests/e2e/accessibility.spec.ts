@@ -167,6 +167,14 @@ test.describe('접근성 자동 점검', () => {
     await expect(page.getByTestId('worksheet')).toBeVisible();
     await expectNoIssues(page, '교사용 수업 카드');
 
+    await page.goto('/#/classroom');
+    await expect(page.getByTestId('classroom-timer-time')).toBeVisible();
+    await expectNoIssues(page, '수업 모드');
+
+    await page.goto('/#/portfolio');
+    await expect(page.getByTestId('portfolio-empty')).toBeVisible();
+    await expectNoIssues(page, '나의 소리 포트폴리오');
+
     await page.goto('/#/calendar');
     await expect(page.getByTestId('calendar-month')).toBeVisible();
     await expectNoIssues(page, '내 우표 달력');
@@ -240,6 +248,14 @@ test.describe('접근성 자동 점검', () => {
     await page.goto('/#/teacher');
     await expect(page.getByTestId('worksheet')).toBeVisible();
     await expectNoIssues(page, '영어 교사용 수업 카드');
+
+    await page.goto('/#/classroom');
+    await expect(page.getByTestId('classroom-timer-time')).toBeVisible();
+    await expectNoIssues(page, '영어 수업 모드');
+
+    await page.goto('/#/portfolio');
+    await expect(page.getByTestId('portfolio-empty')).toBeVisible();
+    await expectNoIssues(page, '영어 포트폴리오');
 
     await page.goto('/#/calendar');
     await expect(page.getByTestId('calendar-month')).toBeVisible();

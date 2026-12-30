@@ -100,6 +100,18 @@ export function icon(name: IconName, size = 20, className = 'icon'): SVGSVGEleme
     card: '<rect x="4" y="5" width="16" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.5" fill="currentColor"/><path d="M5.5 17l4.5-4.5 3 3 2.2-2.2 3.3 3.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
     print:
       '<path d="M7 8V4h10v4M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v6H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+    trim:
+      '<circle cx="6.5" cy="7" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6.5" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.6 8.6L19 18M8.6 15.4L19 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    install:
+      '<path d="M12 3.5v10M8 9.5l4 4 4-4M5 16.5v2.5h14v-2.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>',
+    copy:
+      '<rect x="8" y="8" width="11" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2"/>',
+    search:
+      '<circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+    clock:
+      '<circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.2V12l3.2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    users:
+      '<circle cx="9" cy="8.5" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.8 19c.4-3 2.5-4.8 5.2-4.8s4.8 1.8 5.2 4.8M16 6a2.8 2.8 0 0 1 0 5.5M17.3 14.5c1.7.5 2.7 1.9 3 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   };
   const svg = svgEl('svg', {
     viewBox: '0 0 24 24',
@@ -140,4 +152,10 @@ export type IconName =
   | 'music'
   | 'calendar'
   | 'card'
-  | 'print';
+  | 'print'
+  | 'trim'
+  | 'install'
+  | 'copy'
+  | 'search'
+  | 'clock'
+  | 'users';

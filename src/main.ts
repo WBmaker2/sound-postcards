@@ -1,10 +1,12 @@
 import './styles/main.css';
+import { initInstallPrompt } from './app/install';
 import { closeAllModals } from './app/modal';
 import { registerServiceWorker } from './app/offline';
 import { parseHash } from './app/router';
 import { store } from './app/store';
 import type { View } from './app/view';
 import { t } from './i18n';
+import { el } from './ui/dom';
 import { renderHomeView } from './ui/home';
 
 const foundMain = document.getElementById('main');
@@ -58,6 +60,14 @@ async function createView(route: Route): Promise<{ view: View; title: string }> 
     case 'calendar': {
       const { renderCalendarView } = await import('./ui/calendar');
       return { view: renderCalendarView(), title: t('titles.calendar') };
+    }
+    case 'classroom': {
+      const { renderClassroomView } = await import('./ui/classroom');
+      return { view: renderClassroomView(), title: t('titles.classroom') };
+    }
+    case 'portfolio': {
+      const { renderPortfolioView } = await import('./ui/portfolio');
+      return { view: renderPortfolioView(), title: t('titles.portfolio') };
     }
     case 'home':
     default:
@@ -140,8 +150,40 @@ function setupSkipLink(): void {
   });
 }
 
+/** 새 서비스 워커가 활성화되어 새 버전을 쓸 수 있을 때 화면 아래에 안내 배너를 띄운다. */
+function showUpdateBanner(): void {
+  if (document.getElementById('update-banner')) return;
+  const banner = el(
+    'div',
+    { id: 'update-banner', class: 'update-banner', role: 'status', 'data-testid': 'update-banner' },
+    el('span', { class: 'update-banner-text' }, t('update.ready')),
+    el(
+      'button',
+      {
+        type: 'button',
+        class: 'btn btn-primary btn-small',
+        'data-testid': 'update-reload',
+        onclick: () => window.location.reload(),
+      },
+      t('update.reload'),
+    ),
+    el(
+      'button',
+      {
+        type: 'button',
+        class: 'btn btn-ghost btn-small',
+        'data-testid': 'update-dismiss',
+        onclick: () => banner.remove(),
+      },
+      t('update.dismiss'),
+    ),
+  );
+  document.body.appendChild(banner);
+}
+
 // 서비스 워커 등록을 화면보다 먼저 시작해, 첫 화면의 오프라인 저장 패널이 설치 완료를 기다릴 수 있게 한다.
-void registerServiceWorker();
+initInstallPrompt();
+void registerServiceWorker(showUpdateBanner);
 store.init();
 setupSkipLink();
 setupOfflineBanner();

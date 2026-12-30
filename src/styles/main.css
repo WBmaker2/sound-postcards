@@ -4095,3 +4095,696 @@ html[data-theme='dark'] .theme-card[data-tone='festival'] {
     print-color-adjust: exact;
   }
 }
+
+/* ── v0.4.0: 접근성 설정 ───────────────────────────────── */
+html[data-font-size='xl'] {
+  font-size: 20px;
+}
+html[data-contrast='high'] {
+  --ink-soft: #11151d;
+  --ink-mute: #232833;
+  --line: #6b5f47;
+  --line-strong: #2f2a20;
+  --shadow-hard: rgba(0, 0, 0, 0.55);
+}
+html[data-contrast='high'][data-theme='dark'] {
+  --ink-soft: #fff9ed;
+  --ink-mute: #e6ddcc;
+  --line: #7c889b;
+  --line-strong: #d5dce8;
+  --shadow-hard: rgba(0, 0, 0, 0.85);
+}
+html[data-contrast='high'] .btn,
+html[data-contrast='high'] .choice,
+html[data-contrast='high'] .stamp-slot,
+html[data-contrast='high'] .filter-chip,
+html[data-contrast='high'] .segmented-option span,
+html[data-contrast='high'] .text-input,
+html[data-contrast='high'] .card,
+html[data-contrast='high'] .my-card,
+html[data-contrast='high'] .settings-card,
+html[data-contrast='high'] .classroom-section,
+html[data-contrast='high'] .teacher-card,
+html[data-contrast='high'] .lesson-step {
+  border-width: 2.5px;
+}
+html[data-contrast='high'] .muted,
+html[data-contrast='high'] .field-hint,
+html[data-contrast='high'] .section-sub {
+  color: var(--ink-soft);
+}
+@media (forced-colors: active) {
+  .btn,
+  .choice,
+  .filter-chip,
+  .segmented-option span,
+  .text-input,
+  .classroom-flow-step,
+  .classroom-launch,
+  .group-pill,
+  button,
+  a.btn {
+    border: 2px solid ButtonText !important;
+    forced-color-adjust: auto;
+  }
+  .btn-pulse::after,
+  .btn-pulse::before {
+    display: none !important;
+  }
+  :focus-visible {
+    outline: 3px solid Highlight !important;
+    outline-offset: 2px;
+  }
+}
+
+/* ── v0.4.0: 내 소리 검색·정렬·다듬기 ───────────────────── */
+.list-storage-row {
+  margin: -0.35rem 0 0.55rem;
+}
+.list-storage {
+  color: var(--ink-mute);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.my-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+.my-tool-field {
+  display: flex;
+  min-width: 0;
+}
+.my-tool-search {
+  flex: 1 1 190px;
+}
+.my-tool-sort {
+  flex: 0 1 160px;
+}
+.my-search,
+.my-sort {
+  width: 100%;
+  min-height: 46px;
+  font-size: 0.9rem;
+}
+.trim-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.trim-desc {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+.trim-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.trim-field label span {
+  color: var(--accent-text);
+  font-family: var(--font-mono);
+}
+.trim-length {
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-weight: 800;
+  text-align: center;
+}
+
+/* ── v0.4.0: 나의 소리 포트폴리오 ───────────────────────── */
+.portfolio-container {
+  padding-bottom: 2rem;
+}
+.portfolio-cover {
+  margin: 0.4rem 0 0.9rem;
+  padding-bottom: 0.8rem;
+  border-bottom: 2px solid var(--ink);
+}
+.portfolio-kicker {
+  margin: 0 0 0.15rem;
+  color: var(--accent-text);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.portfolio-title {
+  margin: 0 0 0.25rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 5vw, 2.35rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.portfolio-count {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.portfolio-intro {
+  margin: 0 0 0.8rem;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+.portfolio-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.portfolio-entry {
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  border: 1.5px solid var(--line-strong);
+  border-left: 6px solid var(--cta-bg);
+  border-radius: 14px;
+  box-shadow: 3px 3px 0 var(--shadow-hard);
+  break-inside: avoid;
+}
+.portfolio-entry-kicker {
+  margin: 0 0 0.15rem;
+  color: var(--accent-text);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+.portfolio-entry-title {
+  margin: 0 0 0.15rem;
+  font-size: 1.18rem;
+}
+.portfolio-entry-meta,
+.portfolio-entry-place {
+  margin: 0.15rem 0 0;
+  color: var(--ink-mute);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.portfolio-entry-desc {
+  margin: 0.45rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+.portfolio-entry-tags {
+  margin: 0.35rem 0 0;
+  color: var(--accent-text);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+.portfolio-foot {
+  margin: 0.6rem 0 0;
+  color: var(--ink-mute);
+  font-size: 0.78rem;
+  text-align: center;
+}
+.portfolio-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+.portfolio-notice {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+
+/* ── v0.4.0: 수업 모드 ─────────────────────────────────── */
+.classroom-container {
+  padding-bottom: 2rem;
+}
+.classroom-intro {
+  margin: 0 0 0.9rem;
+  color: var(--ink-soft);
+  font-size: 0.94rem;
+}
+.classroom-section {
+  margin-bottom: 1rem;
+  padding: 1rem 1.1rem;
+  background: var(--surface);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 20px;
+  box-shadow: 4px 4px 0 var(--shadow-hard);
+}
+.classroom-section > h2 {
+  margin-bottom: 0.7rem;
+  font-size: 1.3rem;
+}
+.classroom-launches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 0.55rem;
+}
+.classroom-launch {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 64px;
+  padding: 0.65rem 0.8rem;
+  background: var(--surface-2);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 14px;
+  color: var(--ink);
+  font-weight: 800;
+  text-decoration: none;
+}
+.classroom-launch:hover {
+  border-color: var(--ink);
+  background: var(--paper-2);
+}
+.classroom-launch-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent-text);
+}
+.classroom-launch-label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.classroom-launch > .icon {
+  flex: none;
+}
+.timer-visual {
+  padding: 0.9rem 1rem 1rem;
+  background: var(--surface-2);
+  border: 2px solid var(--line-strong);
+  border-radius: 18px;
+  text-align: center;
+}
+.timer-visual.is-running .timer-time {
+  color: var(--accent-text);
+}
+.timer-visual.is-up {
+  background: var(--danger-soft);
+  border-color: var(--danger-bg);
+}
+.timer-visual.is-up .timer-time {
+  color: var(--danger-on);
+}
+.timer-label {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.timer-time {
+  margin: 0.15rem 0;
+  font-family: var(--font-mono);
+  font-size: clamp(3rem, 14vw, 5.8rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+}
+.timer-status {
+  min-height: 1.4em;
+  margin: 0 0 0.45rem;
+  color: var(--danger-text);
+  font-weight: 800;
+}
+.timer-bar {
+  height: 14px;
+  overflow: hidden;
+  background: var(--paper-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+}
+.timer-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold-bg), var(--cta-bg));
+  transition: width 0.2s linear;
+}
+.timer-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.8rem 0 0.6rem;
+}
+.timer-preset.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.timer-controls,
+.group-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.group-count-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+  font-weight: 700;
+}
+.classroom-group-select {
+  width: auto;
+  min-height: 48px;
+}
+.group-current {
+  margin: 0 0 0.55rem;
+  color: var(--accent-text);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+.group-order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.8rem;
+}
+.group-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 48px;
+  padding: 0.35rem 0.7rem;
+  background: var(--surface-2);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  font-weight: 700;
+}
+.group-pill-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  background: var(--paper-2);
+  border-radius: 50%;
+  font-family: var(--font-mono);
+  font-weight: 800;
+}
+.group-pill.is-current {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.group-pill.is-current .group-pill-number {
+  background: var(--gold-bg);
+  color: var(--gold-ink);
+}
+.group-pill-badge {
+  display: inline-block;
+  margin-left: 0.3rem;
+  font-size: 0.72rem;
+  opacity: 0.9;
+}
+.classroom-flow-note {
+  margin: 0 0 0.6rem;
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+}
+.classroom-flow-list {
+  display: grid;
+  gap: 0.5rem;
+}
+.classroom-flow-step {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 56px;
+  padding: 0.55rem 0.75rem;
+  background: var(--surface-2);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 12px;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.classroom-flow-step:hover {
+  border-color: var(--ink);
+}
+.flow-time {
+  padding: 0.1rem 0.5rem;
+  background: var(--cta-bg);
+  border-radius: 999px;
+  color: var(--cta-ink);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.flow-phase {
+  color: var(--accent-text);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.flow-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+/* ── v0.4.0: 자세히 듣기·심화 도전 ─────────────────────── */
+.explanation-practice {
+  margin: 0.8rem 0 0.2rem;
+  padding: 0.8rem 0.9rem;
+  background: var(--surface-2);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 14px;
+}
+.practice-heading {
+  margin-bottom: 0.5rem;
+  font-size: 1rem;
+}
+.practice-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+}
+.practice-label {
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.practice-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.practice-chip.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.practice-loop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 1rem;
+}
+.practice-range-field {
+  display: flex;
+  flex: 1 1 150px;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.practice-range {
+  width: 100%;
+  min-height: 32px;
+  accent-color: var(--cta-bg);
+}
+.practice-loop-foot {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.practice-range-text {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.practice-hint {
+  margin: 0.4rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+.country-challenge {
+  margin-top: 0.9rem;
+  padding: 0.9rem 1rem;
+  background: var(--surface-2);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 16px;
+}
+.country-heading {
+  margin-bottom: 0.2rem;
+  font-size: 1.02rem;
+}
+.country-note {
+  margin: 0 0 0.6rem;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+.country-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.country-choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0.55rem 0.65rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
+}
+.country-choice.is-correct {
+  background: var(--success-soft);
+  border-color: var(--success-line);
+  color: var(--success-on);
+}
+.country-choice.is-wrong {
+  background: var(--danger-soft);
+  border-color: var(--danger-text);
+  color: var(--danger-on);
+}
+.country-feedback {
+  margin: 0.55rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+/* ── v0.4.0: 새 버전 알림·설치·진단 ────────────────────── */
+.update-banner {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  z-index: 900;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: calc(100vw - 1.5rem);
+  padding: 0.6rem 0.75rem;
+  background: var(--ink);
+  border: 2px solid var(--paper);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  color: var(--paper);
+  transform: translateX(-50%);
+}
+.update-banner-text {
+  flex: 1 1 100%;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.update-banner .btn-ghost {
+  border-color: var(--paper);
+  color: var(--paper);
+}
+.install-body {
+  margin-top: 0.6rem;
+}
+.install-status {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--success-on);
+  font-weight: 700;
+}
+.diagnostics-summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+.diagnostics-output {
+  margin-top: 0.5rem;
+  padding: 0.7rem 0.8rem;
+  background: var(--surface-2);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 12px;
+}
+.diagnostics-text {
+  max-height: 260px;
+  margin: 0.5rem 0 0;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ── v0.4.0: 추가 반응형 ───────────────────────────────── */
+@media (max-width: 520px) {
+  .classroom-section {
+    padding: 0.85rem 0.8rem;
+    box-shadow: 3px 3px 0 var(--shadow-hard);
+  }
+  .classroom-launches {
+    grid-template-columns: 1fr;
+  }
+  .classroom-flow-step {
+    grid-template-columns: auto auto 1fr;
+  }
+  .classroom-flow-step > .icon {
+    display: none;
+  }
+  .my-tool-sort {
+    flex-basis: 100%;
+  }
+  .country-choices {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 360px) {
+  .group-pill {
+    flex: 1 1 42%;
+  }
+}
+
+/* ── v0.4.0: 포트폴리오 인쇄 스타일 ─────────────────────── */
+@media print {
+  .no-print,
+  .update-banner {
+    display: none !important;
+  }
+  .worksheet {
+    break-inside: auto !important;
+  }
+  .portfolio-container {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .portfolio-cover {
+    margin-top: 0 !important;
+    border-bottom-color: #111 !important;
+  }
+  .portfolio-entry {
+    background: #fff !important;
+    border: 1.5px solid #333 !important;
+    border-left: 6px solid #333 !important;
+    box-shadow: none !important;
+    color: #111 !important;
+  }
+  .portfolio-entry-kicker,
+  .portfolio-entry-meta,
+  .portfolio-entry-place,
+  .portfolio-entry-desc,
+  .portfolio-entry-tags,
+  .portfolio-foot,
+  .portfolio-count {
+    color: #222 !important;
+  }
+}

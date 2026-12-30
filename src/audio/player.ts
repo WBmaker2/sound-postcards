@@ -30,6 +30,8 @@ let currentOnEnded: (() => void) | null = null;
 let playToken = 0;
 let rafId: number | null = null;
 let volume = 0.7;
+let playbackRate = 1;
+let loopRange: { start: number; end: number } | null = null;
 
 let audioContext: AudioContext | null = null;
 let gainNode: GainNode | null = null;
@@ -106,6 +108,52 @@ export function setPlayerVolume(volume0to100: number): void {
   applyVolume();
 }
 
+function applyRate(): void {
+  if (!audioEl) return;
+  try {
+    audioEl.defaultPlaybackRate = playbackRate;
+    audioEl.playbackRate = playbackRate;
+  } catch {
+    // 일부 브라우저는 재생 준비 전 설정을 막을 수 있다
+  }
+}
+
+/** 해설 카드의 ‘자세히 듣기’용 재생 속도 (0.5~2, 기본 1) */
+export function setPlayerRate(rate: number): void {
+  playbackRate = Number.isFinite(rate) ? Math.max(0.5, Math.min(2, rate)) : 1;
+  applyRate();
+}
+
+export function getPlayerRate(): number {
+  return playbackRate;
+}
+
+/** null이면 구간 반복을 끈다. start~end는 초 단위이며 0.2초 이상이어야 한다. */
+export function setPlayerLoopRange(start: number | null, end?: number): void {
+  if (start === null || typeof end !== 'number' || !Number.isFinite(start) || !Number.isFinite(end) || end - start < 0.2) {
+    loopRange = null;
+    return;
+  }
+  loopRange = { start: Math.max(0, start), end: Math.max(0, end) };
+}
+
+export function getPlayerLoopRange(): { start: number; end: number } | null {
+  return loopRange ? { ...loopRange } : null;
+}
+
+function enforceLoop(el: HTMLAudioElement): void {
+  if (!loopRange || snapshot.status !== 'playing') return;
+  const end = Math.min(loopRange.end, Number.isFinite(el.duration) && el.duration > 0 ? el.duration : loopRange.end);
+  if (end - loopRange.start < 0.2) return;
+  if (el.currentTime >= end || el.currentTime < loopRange.start - 0.25) {
+    try {
+      el.currentTime = loopRange.start;
+    } catch {
+      // 메타데이터가 없으면 다음 tick에서 다시 시도한다
+    }
+  }
+}
+
 function stopRaf(): void {
   if (rafId !== null) {
     cancelAnimationFrame(rafId);
@@ -120,6 +168,7 @@ function tick(): void {
     return;
   }
   const duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : snapshot.duration;
+  enforceLoop(el);
   emit({ currentTime: el.currentTime, duration });
   rafId = requestAnimationFrame(tick);
 }
@@ -143,6 +192,16 @@ function classifyAndEmitError(): void {
 
 function handleEnded(): void {
   if (!audioEl) return;
+  // 반복 구간이 소리 끝까지 닿아 있으면 끝났을 때 시작점으로 되돌려 다시 재생한다.
+  if (loopRange && loopRange.end >= (Number.isFinite(snapshot.duration) ? snapshot.duration : 0) - 0.15) {
+    try {
+      audioEl.currentTime = loopRange.start;
+      void audioEl.play().catch(() => undefined);
+      return;
+    } catch {
+      // 아래 일반 종료 처리
+    }
+  }
   stopRaf();
   const duration = Number.isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : snapshot.duration;
   emit({ status: 'ended', currentTime: duration, duration });
@@ -169,6 +228,7 @@ function getAudio(): HTMLAudioElement {
       if (!audioEl || snapshot.status !== 'playing') return;
       // rAF가 없는 환경(백그라운드 탭 등)에서도 진행 시간을 반영한다.
       if (rafId === null) {
+        enforceLoop(audioEl);
         const duration = Number.isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : snapshot.duration;
         emit({ currentTime: audioEl.currentTime, duration });
       }
@@ -217,6 +277,7 @@ export async function playClip(src: string, onEnded?: () => void): Promise<void>
   try {
     el.src = src;
     el.load();
+    applyRate();
     await el.play();
     if (token !== playToken) return;
     const duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : snapshot.duration;

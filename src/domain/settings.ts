@@ -4,6 +4,7 @@ export const DEFAULT_SETTINGS: Settings = {
   volume: 70,
   fontSize: 'md',
   theme: 'light',
+  highContrast: false,
   reducedMotion: false,
   language: 'ko',
 };
@@ -19,8 +20,13 @@ export function normalizeSettings(raw: unknown): Settings {
   const source = raw as Record<string, unknown>;
   return {
     volume: typeof source.volume === 'number' ? clampVolume(source.volume) : DEFAULT_SETTINGS.volume,
-    fontSize: source.fontSize === 'lg' || source.fontSize === 'md' ? source.fontSize : DEFAULT_SETTINGS.fontSize,
+    fontSize:
+      source.fontSize === 'xl' || source.fontSize === 'lg' || source.fontSize === 'md'
+        ? source.fontSize
+        : DEFAULT_SETTINGS.fontSize,
     theme: source.theme === 'dark' || source.theme === 'light' ? source.theme : DEFAULT_SETTINGS.theme,
+    highContrast:
+      typeof source.highContrast === 'boolean' ? source.highContrast : DEFAULT_SETTINGS.highContrast,
     reducedMotion:
       typeof source.reducedMotion === 'boolean' ? source.reducedMotion : DEFAULT_SETTINGS.reducedMotion,
     language: source.language === 'en' || source.language === 'ko' ? source.language : DEFAULT_SETTINGS.language,

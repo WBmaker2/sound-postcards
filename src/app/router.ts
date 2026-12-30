@@ -1,4 +1,15 @@
-export type RouteName = 'home' | 'quiz' | 'result' | 'album' | 'my' | 'licenses' | 'settings' | 'teacher' | 'calendar';
+export type RouteName =
+  | 'home'
+  | 'quiz'
+  | 'result'
+  | 'album'
+  | 'my'
+  | 'licenses'
+  | 'settings'
+  | 'teacher'
+  | 'calendar'
+  | 'classroom'
+  | 'portfolio';
 
 export interface Route {
   name: RouteName;
@@ -16,6 +27,8 @@ const ROUTE_NAMES: RouteName[] = [
   'settings',
   'teacher',
   'calendar',
+  'classroom',
+  'portfolio',
 ];
 
 export function parseHash(hash: string): Route {

@@ -680,7 +680,14 @@ test.describe('설정·접근성 동작', () => {
     const saved = await page.evaluate(() =>
       JSON.parse(localStorage.getItem('sound-postcards:v1:settings') ?? '{}'),
     );
-    expect(saved).toEqual({ volume: 30, fontSize: 'lg', theme: 'dark', reducedMotion: true, language: 'ko' });
+    expect(saved).toEqual({
+      volume: 30,
+      fontSize: 'lg',
+      theme: 'dark',
+      highContrast: false,
+      reducedMotion: true,
+      language: 'ko',
+    });
 
     // 설정 초기화: 취소 → 유지
     await page.getByTestId('settings-reset').click();
@@ -698,7 +705,14 @@ test.describe('설정·접근성 동작', () => {
     const reset = await page.evaluate(() =>
       JSON.parse(localStorage.getItem('sound-postcards:v1:settings') ?? '{}'),
     );
-    expect(reset).toEqual({ volume: 70, fontSize: 'md', theme: 'light', reducedMotion: false, language: 'ko' });
+    expect(reset).toEqual({
+      volume: 70,
+      fontSize: 'md',
+      theme: 'light',
+      highContrast: false,
+      reducedMotion: false,
+      language: 'ko',
+    });
   });
 
   test('키보드만으로 힌트 보기·방향키 선택·수집·우표첩 상세 열기를 마친다', async ({ page }) => {
@@ -782,6 +796,15 @@ test.describe('설정·접근성 동작', () => {
     await expectNoHorizontalOverflow(page, '설정');
     await page.goto('/#/licenses');
     await expectNoHorizontalOverflow(page, '라이선스');
+    await page.goto('/#/teacher');
+    await expect(page.getByTestId('worksheet')).toBeVisible();
+    await expectNoHorizontalOverflow(page, '교사용 수업 카드');
+    await page.goto('/#/classroom');
+    await expect(page.getByTestId('classroom-timer-time')).toBeVisible();
+    await expectNoHorizontalOverflow(page, '수업 모드');
+    await page.goto('/#/portfolio');
+    await expect(page.getByTestId('portfolio-empty')).toBeVisible();
+    await expectNoHorizontalOverflow(page, '포트폴리오');
   });
 
   test('모션 줄이기: 파형은 정적으로 보이고 진행 막대로 보여 준다', async ({ page }) => {
@@ -977,6 +1000,11 @@ test.describe('다국어(영어) UI와 우표 해설', () => {
     await expect(page.locator('#settings-display-heading')).toHaveText('Display');
     await expect(page.locator('#settings-offline-heading')).toHaveText('Offline Sound Pack');
     await expect(page.locator('#settings-data-heading')).toHaveText('Data & Reset');
+    await expect(page.locator('#settings-backup-heading')).toHaveText('Backup & Restore');
+    await expect(page.locator('#settings-install-heading')).toHaveText('Install App');
+    await expect(page.locator('#settings-diagnostics-heading')).toHaveText('Device Diagnostics');
+    await expect(page.getByTestId('settings-backup-export')).toContainText('Download Backup File');
+    await expect(page.getByTestId('high-contrast-toggle')).toBeVisible();
     await expect(page.getByTestId('settings-reset')).toHaveText('Reset Settings');
     await expect(page.locator('.topbar-note').first()).toHaveText('Saved on this device');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -1033,7 +1061,9 @@ test.describe('다국어(영어) UI와 우표 해설', () => {
     await expect(updatesModal).toBeVisible();
     await expect(updatesModal.locator('.modal-title')).toHaveText('Update History');
     await expect(updatesModal.locator('.updates-date').first()).toHaveText('December 30, 2026');
-    await expect(updatesModal.locator('.updates-list li').first()).toContainText('Added a language setting');
+    await expect(updatesModal.locator('.updates-list')).toContainText('Added a language setting');
+    await expect(updatesModal.locator('.updates-list')).toContainText('Added Classroom Mode');
+    await expect(updatesModal.locator('.updates-list')).toContainText('backup and restore');
     await expectNoHangul(page, '영어 업데이트 내역 모달');
     await page.keyboard.press('Escape');
 
@@ -1159,7 +1189,29 @@ test.describe('다국어(영어) UI와 우표 해설', () => {
     await expect(page.locator('.worksheet-table thead')).toContainText('Sound 1');
     await expect(page.locator('.worksheet-fields')).toContainText('Name');
     await expect(page.locator('.teacher-footnote')).toContainText('My Stamp Calendar');
+    await expect(page.locator('.teacher-variant')).toHaveCount(3);
+    await expect(page.locator('.teacher-variants')).toContainText('5-Minute Warm-up');
+    await expect(page.locator('.teacher-subjects')).toContainText('Multicultural education');
+    await expect(page.locator('.worksheet-selfcheck')).toContainText('Self-check');
+    await expect(page.locator('.worksheet-compare')).toContainText('Same Sound, Different Listening');
+    await expect(page.getByTestId('teacher-kit')).toContainText('Download Lesson Kit HTML');
     await expectNoHangul(page, '영어 수업 카드');
+
+    // 수업 모드
+    await page.goto('/#/classroom');
+    await expect(page.locator('h1.topbar-title')).toHaveText('Classroom Mode');
+    await expect(page.getByTestId('classroom-timer-time')).toHaveText('05:00');
+    await expect(page.getByTestId('classroom-preset-15')).toContainText('15 min');
+    await expect(page.getByTestId('classroom-current-group')).toContainText('Now: Group');
+    await expect(page.getByTestId('classroom-launch-today')).toContainText('Today’s Stamp');
+    await expectNoHangul(page, '영어 수업 모드');
+
+    // 포트폴리오 (아직 내 소리가 없어 빈 화면)
+    await page.goto('/#/portfolio');
+    await expect(page.locator('h1.topbar-title')).toHaveText('My Sound Portfolio');
+    await expect(page.getByTestId('portfolio-empty')).toContainText('No portfolio yet');
+    await expect(page.getByTestId('portfolio-print')).toContainText('Print Portfolio / Save as PDF');
+    await expectNoHangul(page, '영어 포트폴리오');
 
     // 내 우표 달력
     await page.goto('/#/calendar');
@@ -1247,5 +1299,321 @@ test.describe('다국어(영어) UI와 우표 해설', () => {
     await expectNoHorizontalOverflow(page, '달력 (영어)');
     await page.goto('/#/result');
     await expectNoHorizontalOverflow(page, '결과 (영어)');
+    await page.goto('/#/classroom');
+    await expect(page.getByTestId('classroom-timer-time')).toBeVisible();
+    await expectNoHorizontalOverflow(page, '수업 모드 (영어)');
+    await page.goto('/#/portfolio');
+    await expect(page.getByTestId('portfolio-empty')).toBeVisible();
+    await expectNoHorizontalOverflow(page, '포트폴리오 (영어)');
+  });
+});
+
+test.describe('v0.4.0 개선 기능', () => {
+  test('수업 카드: 변형 수업·교과 팁·활동지 자기 점검·같은 소리 다른 감상·수업 꾸러미 HTML', async ({ page }) => {
+    await page.goto('/#/teacher');
+    await expect(page.getByTestId('worksheet')).toBeVisible();
+    await expect(page.locator('.teacher-variant')).toHaveCount(3);
+    await expect(page.locator('.teacher-variants')).toContainText('5분 워밍업');
+    await expect(page.locator('.teacher-variants')).toContainText('20분 활동');
+    await expect(page.locator('.teacher-variants')).toContainText('주제 수업');
+    await expect(page.locator('.teacher-subjects > div')).toHaveCount(5);
+    await expect(page.locator('.teacher-subjects')).toContainText('다문화');
+    await expect(page.locator('.worksheet-selfcheck .worksheet-checks li')).toHaveCount(4);
+    await expect(page.locator('.worksheet-compare')).toContainText('같은 소리, 다른 감상');
+    await expect(page.locator('.worksheet-selfcheck')).toContainText('스스로 점검해요');
+    await expect(page.getByTestId('teacher-classroom')).toHaveAttribute('href', '#/classroom');
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByTestId('teacher-kit').click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe('sound-postcards-lesson-kit-ko.html');
+    const filePath = await download.path();
+    const html = readFileSync(filePath as string, 'utf8');
+    expect(html).toContain('<!doctype html>');
+    expect(html).toContain('<html lang="ko">');
+    expect(html).toContain('10초 소리를 듣고, 세상을 적어 보아요');
+    expect(html).toContain('같은 소리, 다른 감상');
+    expect(html).toContain('스스로 점검해요');
+    expect(html).toContain('바다 소리 12');
+    expect(html).not.toContain('<script');
+    expect(html.length).toBeGreaterThan(5000);
+  });
+
+  test('수업 모드: 타이머 시작·일시정지·초기화·프리셋, 모둠 수·순서·섞기, 수업 흐름 단계', async ({ page }) => {
+    await page.goto('/#/classroom');
+    await expect(page.locator('h1.topbar-title')).toHaveText('수업 모드');
+    await expect(page.getByTestId('classroom-timer-time')).toHaveText('05:00');
+    await expect(page.getByTestId('classroom-launch-today')).toHaveAttribute('href', '#/quiz?mode=today');
+    await expect(page.getByTestId('classroom-launch-trip')).toHaveAttribute('href', '#/quiz?mode=trip');
+
+    // 프리셋과 타이머
+    await page.getByTestId('classroom-preset-15').click();
+    await expect(page.getByTestId('classroom-timer-time')).toHaveText('15:00');
+    await expect(page.getByTestId('classroom-preset-15')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('classroom-timer-start').click();
+    await expect(page.getByTestId('classroom-timer-start')).toContainText('일시정지');
+    await page.waitForFunction(
+      () => (document.querySelector('[data-testid="classroom-timer-time"]')?.textContent ?? '') !== '15:00',
+      undefined,
+      { timeout: 5000 },
+    );
+    await page.getByTestId('classroom-timer-start').click();
+    await expect(page.getByTestId('classroom-timer-start')).toContainText('시작');
+    const paused = await page.getByTestId('classroom-timer-time').textContent();
+    await page.waitForTimeout(500);
+    await expect(page.getByTestId('classroom-timer-time')).toHaveText(paused ?? '');
+    await page.getByTestId('classroom-timer-reset').click();
+    await expect(page.getByTestId('classroom-timer-time')).toHaveText('15:00');
+
+    // 수업 흐름 단계 버튼으로 타이머 시간 맞추기 (15분 단계)
+    await page.getByTestId('classroom-flow-step-1').click();
+    await expect(page.getByTestId('classroom-timer-time')).toHaveText('15:00');
+    await page.getByTestId('classroom-flow-step-0').click();
+    await expect(page.getByTestId('classroom-timer-time')).toHaveText('05:00');
+    await expect(page.getByTestId('classroom-flow-step-0')).toHaveAttribute('aria-label', /타이머 맞추기/);
+
+    // 모둠 수·순서
+    await expect(page.locator('.group-pill')).toHaveCount(4);
+    const first = await page.getByTestId('classroom-current-group').textContent();
+    await page.getByTestId('classroom-group-next').click();
+    const second = await page.getByTestId('classroom-current-group').textContent();
+    expect(second).not.toBe(first);
+    expect(second).toContain('지금 차례:');
+    await page.getByTestId('classroom-group-prev').click();
+    await expect(page.getByTestId('classroom-current-group')).toHaveText(first ?? '');
+    await page.getByTestId('classroom-group-count').selectOption('3');
+    await expect(page.locator('.group-pill')).toHaveCount(3);
+    await page.getByTestId('classroom-group-shuffle').click();
+    await expect(page.locator('.group-pill[aria-current="step"]')).toHaveCount(1);
+    await expect(page.getByTestId('classroom-group-count')).toHaveValue('3');
+  });
+
+  test('접근성 설정(아주 큰 글자·고대비) 저장·복원, 기기 진단 정보 표시·복사', async ({ page }) => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/#/settings');
+    await page.getByTestId('font-size-xl').check();
+    await expect(page.locator('html')).toHaveAttribute('data-font-size', 'xl');
+    await page.getByTestId('high-contrast-toggle').check();
+    await expect(page.locator('html')).toHaveAttribute('data-contrast', 'high');
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sound-postcards:v1:settings') ?? '{}'));
+    expect(saved.fontSize).toBe('xl');
+    expect(saved.highContrast).toBe(true);
+    await page.reload();
+    await expect(page.getByTestId('font-size-xl')).toBeChecked();
+    await expect(page.getByTestId('high-contrast-toggle')).toBeChecked();
+    await expect(page.locator('html')).toHaveAttribute('data-font-size', 'xl');
+    await expect(page.locator('html')).toHaveAttribute('data-contrast', 'high');
+
+    // 진단 정보 details 열기 → 값 표시 → 복사
+    await page.getByTestId('settings-diagnostics-show').click();
+    await expect(page.getByTestId('settings-diagnostics-text')).toBeVisible();
+    const diagText = await page.getByTestId('settings-diagnostics-text').textContent();
+    expect(diagText).toContain('0.4.0');
+    expect(diagText).toContain('localStorage');
+    expect(diagText).toContain('서비스 워커');
+    expect(diagText).toContain('내 우표');
+    await page.getByTestId('settings-diagnostics-copy').click();
+    await expect(page.locator('.toast')).toContainText('진단 정보를 복사했어요');
+    const clip = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clip).toContain('앱 버전');
+    expect(clip).toContain('0.4.0');
+
+    // 설정 초기화 → 글자 크기·고대비 기본값
+    await page.getByTestId('settings-reset').click();
+    await page.getByTestId('settings-reset-confirm').click();
+    await expect(page.locator('html')).toHaveAttribute('data-font-size', 'md');
+    await expect(page.locator('html')).toHaveAttribute('data-contrast', 'normal');
+  });
+
+  test('해설 카드: 자세히 듣기(느리게·구간 반복), 심화 나라 맞히기(점수 저장 없음)', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('today-cta').click();
+    await page.getByTestId('skip-button').click();
+    await expect(page.getByTestId('explanation-card')).toBeVisible();
+
+    await expect(page.getByTestId('practice-block')).toBeVisible();
+    await expect(page.getByTestId('practice-speed-normal')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('practice-speed-slow').click();
+    await expect(page.getByTestId('practice-speed-slow')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('practice-speed-normal')).toHaveAttribute('aria-pressed', 'false');
+    await page.getByTestId('practice-speed-normal').click();
+    await expect(page.getByTestId('practice-speed-normal')).toHaveAttribute('aria-pressed', 'true');
+
+    // 구간 반복: 시작 1초, 끝 4초
+    await page.getByTestId('loop-start').evaluate((el) => {
+      const input = el as HTMLInputElement;
+      input.value = '1';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.getByTestId('loop-end').evaluate((el) => {
+      const input = el as HTMLInputElement;
+      input.value = '4';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await expect(page.getByTestId('loop-range-text')).toHaveText('1.0초 – 4.0초 반복');
+    await page.getByTestId('loop-toggle').click();
+    await expect(page.getByTestId('loop-toggle')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('loop-toggle')).toHaveText('구간 반복 끄기');
+    await page.getByTestId('replay-button').click();
+    await expect(page.getByTestId('replay-button')).toHaveText('정지');
+    await page.getByTestId('replay-button').click();
+    await page.getByTestId('loop-toggle').click();
+    await expect(page.getByTestId('loop-toggle')).toHaveAttribute('aria-pressed', 'false');
+
+    // 심화 도전: 정답을 고르면 맞힘 안내와 함께 모든 보기가 비활성화된다
+    const challenge = page.getByTestId('country-challenge');
+    await expect(challenge.locator('.country-choice')).toHaveCount(4);
+    await challenge.locator('[data-correct="true"]').click();
+    await expect(page.getByTestId('country-feedback')).toHaveAttribute('data-result', 'correct');
+    await expect(page.getByTestId('country-feedback')).toContainText('정확해요');
+    await expect(challenge.locator('.country-choice:disabled')).toHaveCount(4);
+    await page.getByTestId('country-choice-0').isDisabled();
+    // 점수·결과가 저장되지 않는다
+    const stored = await page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes('score') || key.includes('result')));
+    expect(stored).toEqual([]);
+  });
+
+  test('테마 팩 오프라인 저장: 숲과 새 12개를 한 번에 저장하고 상태를 확인한다', async ({ page }) => {
+    await page.goto('/');
+    await waitForServiceWorker(page);
+    await page.goto('/#/album?pack=theme-forest-v1');
+    await expect(page.getByTestId('theme-offline-panel')).toBeVisible();
+    const saveButton = page.getByTestId('theme-offline-button');
+    await expect(saveButton).toContainText('오프라인 소리 팩 저장');
+    await saveButton.click();
+    await expect(page.getByTestId('theme-offline-message')).toContainText('소리 12개를 모두 이 기기에 저장했어요', { timeout: 15000 });
+    await expect(page.getByTestId('theme-offline-status')).toHaveText('이 기기에 저장된 소리: 12 / 12');
+    await expect(saveButton).toBeDisabled();
+    await expect(saveButton).toContainText('12개 모두 저장됨');
+    // 기본 팩 상태는 덮어쓰지 않는다 (설정의 기본 팩 저장 수는 0)
+    await expect(page.getByTestId('album-offline-panel')).toHaveCount(0);
+  });
+
+  test('내 소리: 검색·정렬·저장 용량·다듬기·포트폴리오 인쇄 화면', async ({ page }) => {
+    await page.goto('/#/my');
+    await page.getByTestId('record-start').click();
+    await expect(page.getByTestId('record-stop')).toBeVisible({ timeout: 5000 });
+    await page.waitForTimeout(1600);
+    await page.getByTestId('record-stop').click();
+    await expect(page.getByTestId('draft-block')).toBeVisible({ timeout: 10000 });
+    await page.getByTestId('my-title-input').fill('비 오는 창가');
+    await page.getByTestId('my-description-input').fill('빗방울이 창틀에 떨어지는 소리');
+    await page.getByTestId('my-tag-자연').click();
+    await page.getByTestId('save-my-sound').click();
+    await expect(page.locator('[data-testid="my-item"]')).toHaveCount(1);
+
+    await expect(page.getByTestId('my-storage-usage')).toContainText('저장 용량: 약');
+    await expect(page.getByTestId('my-storage-usage')).toContainText('1 / 20');
+    await expect(page.getByTestId('my-list-count')).toHaveText('1 / 20');
+
+    // 검색: 맞는 말 → 보임, 없는 말 → 안내
+    await page.getByTestId('my-search').fill('빗방울');
+    await expect(page.locator('[data-testid="my-item"]')).toHaveCount(1);
+    await page.getByTestId('my-search').fill('없는 검색어');
+    await expect(page.locator('[data-testid="my-item"]')).toHaveCount(0);
+    await expect(page.getByTestId('my-list-status')).toHaveText('조건에 맞는 내 우표가 없어요.');
+    await page.getByTestId('my-search').fill('');
+    await expect(page.locator('[data-testid="my-item"]')).toHaveCount(1);
+
+    // 정렬 선택
+    await expect(page.getByTestId('my-sort')).toHaveValue('newest');
+    await page.getByTestId('my-sort').selectOption('title');
+    await expect(page.getByTestId('my-sort')).toHaveValue('title');
+    await expect(page.locator('[data-testid="my-item"]')).toHaveCount(1);
+
+    // 포트폴리오
+    await page.getByTestId('my-portfolio-link').click();
+    await expect(page).toHaveURL(/#\/portfolio$/);
+    await expect(page.locator('.portfolio-title')).toHaveText('나의 소리 포트폴리오');
+    await expect(page.getByTestId('portfolio-entry')).toHaveCount(1);
+    await expect(page.getByTestId('portfolio-entry').first()).toContainText('비 오는 창가');
+    await expect(page.getByTestId('portfolio-entry').first()).toContainText('빗방울이 창틀에 떨어지는 소리');
+    await expect(page.getByTestId('portfolio-print')).toBeVisible();
+    await expect(page.getByTestId('portfolio-count')).toHaveText('소리 1개');
+
+    // 내 소리로 돌아와 녹음 다듬기
+    await page.goto('/#/my');
+    await expect(page.locator('[data-testid="my-item"]')).toHaveCount(1);
+    await page.getByTestId('my-trim').first().click();
+    const trimModal = page.getByTestId('trim-modal');
+    await expect(trimModal).toBeVisible();
+    const max = await page.getByTestId('trim-end').getAttribute('max');
+    expect(Number(max)).toBeGreaterThanOrEqual(1);
+    await page.getByTestId('trim-start').evaluate((el) => {
+      const input = el as HTMLInputElement;
+      input.value = '0';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.getByTestId('trim-end').evaluate((el) => {
+      const input = el as HTMLInputElement;
+      input.value = '1.2';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await expect(page.getByTestId('trim-length')).toContainText('1.2초');
+    await page.getByTestId('trim-save').click();
+    await expect(trimModal).toBeHidden({ timeout: 10000 });
+    await expect(page.locator('.toast')).toContainText('녹음을 다듬었어요');
+    await expect(page.locator('[data-testid="my-item"] .duration-chip')).toHaveText('0:01');
+    // 새로고침 후에도 다듬은 소리가 유지된다
+    await page.reload();
+    await expect(page.locator('[data-testid="my-item"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid="my-item"] .my-item-title')).toHaveText('비 오는 창가');
+    // 다듬은 소리도 재생된다 (WAV Blob)
+    await page.getByTestId('my-play').first().click();
+    await expect(page.getByTestId('my-play').first()).toContainText('정지');
+    await page.getByTestId('my-play').first().click();
+  });
+
+  test('백업 내려받기 → 우표첩 초기화 → 백업 불러오기 복원, 잘못된 파일 안내', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('today-cta').click();
+    await page.getByTestId('skip-button').click();
+    await page.getByTestId('next-button').click();
+    await expect(page.getByTestId('album-progress')).toHaveText('1 / 30');
+
+    await page.goto('/#/settings');
+    await page.getByTestId('theme-dark').check();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByTestId('settings-backup-export').click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^sound-postcards-backup-\d{8}\.json$/);
+    const backupPath = await download.path();
+    const backupText = readFileSync(backupPath as string, 'utf8');
+    const backupJson = JSON.parse(backupText);
+    expect(backupJson.format).toBe('sound-postcards-backup');
+    expect(backupJson.version).toBe(1);
+    expect(backupJson.collections.main.stampIds).toHaveLength(1);
+    expect(backupJson.settings.theme).toBe('dark');
+
+    // 백업 후 상태 바꾸기: 우표첩 초기화 + 밝은 테마
+    await page.getByTestId('theme-light').check();
+    await page.goto('/#/album');
+    await expect(page.getByTestId('album-progress')).toHaveText('1 / 30');
+    await page.getByTestId('album-reset').click();
+    await page.getByTestId('album-reset-confirm').click();
+    await expect(page.getByTestId('album-progress')).toHaveText('0 / 30');
+
+    await page.goto('/#/settings');
+    // 잘못된 파일은 안내만 하고 아무것도 바꾸지 않는다
+    await page.getByTestId('settings-backup-file').setInputFiles({
+      name: 'broken.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('{not a backup'),
+    });
+    await expect(page.locator('.toast')).toContainText('백업 파일을 읽지 못했어요');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+    // 올바른 백업 불러오기: 2차 확인 → 복원
+    await page.getByTestId('settings-backup-file').setInputFiles(backupPath as string);
+    const confirm = page.getByTestId('settings-backup-modal');
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText('백업 파일을 불러올까요?');
+    await expect(confirm).toContainText('기본 우표 1개');
+    await page.getByTestId('settings-backup-confirm').click();
+    await expect(page.locator('.toast')).toContainText('백업을 불러왔어요');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.goto('/#/album');
+    await expect(page.getByTestId('album-progress')).toHaveText('1 / 30');
   });
 });

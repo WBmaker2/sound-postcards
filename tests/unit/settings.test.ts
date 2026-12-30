@@ -49,15 +49,22 @@ function throwingStore(): KeyValueStore {
 }
 
 describe('설정 기본값과 정규화', () => {
-  it('기본값은 볼륨 70, 보통 글자, 밝은 테마, 모션 줄이기 꺼짐이다', () => {
-    expect(DEFAULT_SETTINGS).toEqual({ volume: 70, fontSize: 'md', theme: 'light', reducedMotion: false, language: 'ko' });
+  it('기본값은 볼륨 70, 보통 글자, 밝은 테마, 고대비·모션 줄이기 꺼짐, 한국어다', () => {
+    expect(DEFAULT_SETTINGS).toEqual({
+      volume: 70,
+      fontSize: 'md',
+      theme: 'light',
+      highContrast: false,
+      reducedMotion: false,
+      language: 'ko',
+    });
   });
 
   it('잘못되거나 비어 있는 값은 기본값으로 채운다', () => {
     expect(normalizeSettings(null)).toEqual(DEFAULT_SETTINGS);
     expect(normalizeSettings('oops')).toEqual(DEFAULT_SETTINGS);
     expect(normalizeSettings({})).toEqual(DEFAULT_SETTINGS);
-    expect(normalizeSettings({ fontSize: 'xl', theme: 'neon', reducedMotion: 'yes', volume: 'loud' })).toEqual(
+    expect(normalizeSettings({ fontSize: 'xxl', theme: 'neon', reducedMotion: 'yes', volume: 'loud', highContrast: 'yes' })).toEqual(
       DEFAULT_SETTINGS,
     );
   });
@@ -68,12 +75,20 @@ describe('설정 기본값과 정규화', () => {
     expect(clampVolume(72.6)).toBe(73);
     expect(clampVolume(Number.NaN)).toBe(70);
     expect(
-      normalizeSettings({ volume: 42, fontSize: 'lg', theme: 'dark', reducedMotion: true, language: 'en' }),
-    ).toEqual({ volume: 42, fontSize: 'lg', theme: 'dark', reducedMotion: true, language: 'en' });
+      normalizeSettings({ volume: 42, fontSize: 'xl', theme: 'dark', reducedMotion: true, language: 'en', highContrast: true }),
+    ).toEqual({
+      volume: 42,
+      fontSize: 'xl',
+      theme: 'dark',
+      highContrast: true,
+      reducedMotion: true,
+      language: 'en',
+    });
     expect(normalizeSettings({ volume: -3, fontSize: 'lg', theme: 'dark', reducedMotion: true })).toEqual({
       volume: 0,
       fontSize: 'lg',
       theme: 'dark',
+      highContrast: false,
       reducedMotion: true,
       language: 'ko',
     });
@@ -84,7 +99,14 @@ describe('설정 기본값과 정규화', () => {
 describe('localStorage 저장·복원', () => {
   it('설정을 저장하고 다시 읽으면 같은 값이 나온다', () => {
     const store = memoryStore();
-    const settings = { volume: 30, fontSize: 'lg' as const, theme: 'dark' as const, reducedMotion: true, language: 'en' as const };
+    const settings = {
+      volume: 30,
+      fontSize: 'lg' as const,
+      theme: 'dark' as const,
+      highContrast: true,
+      reducedMotion: true,
+      language: 'en' as const,
+    };
     expect(saveSettings(store, settings)).toBe(true);
     expect(store.data[STORAGE_KEYS.settings]).toBeTypeOf('string');
     expect(loadSettings(store)).toEqual(settings);

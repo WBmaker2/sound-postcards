@@ -1,7 +1,15 @@
+import {
+  getPlayerRate,
+  setPlayerLoopRange,
+  setPlayerRate,
+  stopClip,
+} from '../audio/player';
+import { ALL_PACKS } from '../data/theme-packs';
 import type { SoundStamp } from '../domain/types';
 import { getLanguage, t } from '../i18n';
 import {
   creatorName,
+  localizePlace,
   modifiedNote,
   placeTypeName,
   regionName,
@@ -44,8 +52,242 @@ export interface ExplanationController {
   destroy: () => void;
 }
 
+function countryLeaf(country: string): string {
+  const parts = country.split(' · ').map((part) => part.trim()).filter(Boolean);
+  return parts[parts.length - 1] ?? country;
+}
+
+/** 같은 소리·다른 감상과 심화 도전에 쓸 나라 목록 (모든 팩의 국가 잎 이름) */
+function allCountryLeaves(): string[] {
+  const set = new Set<string>();
+  for (const pack of ALL_PACKS) {
+    for (const item of pack.stamps) set.add(countryLeaf(item.country));
+  }
+  return Array.from(set).sort((a, b) => a.localeCompare(b));
+}
+
+function buildPracticeBlock(durationSec: number): { element: HTMLElement; destroy: () => void } {
+  const max = Math.max(1, Math.round(durationSec * 10) / 10);
+  const state = { start: 0, end: max, rate: 1, loop: false };
+
+  const slowButton = el(
+    'button',
+    {
+      type: 'button',
+      class: 'btn btn-ghost btn-small practice-chip',
+      'data-testid': 'practice-speed-slow',
+      'aria-pressed': 'false',
+    },
+    t('exp.speedSlow'),
+  );
+  const normalButton = el(
+    'button',
+    {
+      type: 'button',
+      class: 'btn btn-secondary btn-small practice-chip',
+      'data-testid': 'practice-speed-normal',
+      'aria-pressed': 'true',
+    },
+    t('exp.speedNormal'),
+  );
+  const speedRow = el(
+    'div',
+    { class: 'practice-row' },
+    el('span', { class: 'practice-label' }, t('exp.speed')),
+    el('div', { class: 'practice-chips', role: 'group', 'aria-label': t('exp.speed') }, slowButton, normalButton),
+  );
+
+  const startInput = el('input', {
+    type: 'range',
+    class: 'practice-range',
+    'data-testid': 'loop-start',
+    min: '0',
+    max: String(max),
+    step: '0.5',
+    value: '0',
+    'aria-label': t('exp.loopStart'),
+  });
+  const endInput = el('input', {
+    type: 'range',
+    class: 'practice-range',
+    'data-testid': 'loop-end',
+    min: '0',
+    max: String(max),
+    step: '0.5',
+    value: String(max),
+    'aria-label': t('exp.loopEnd'),
+  });
+  const rangeText = el('span', { class: 'practice-range-text', 'data-testid': 'loop-range-text', 'aria-live': 'polite' });
+  const loopButton = el(
+    'button',
+    {
+      type: 'button',
+      class: 'btn btn-secondary btn-small practice-chip',
+      'data-testid': 'loop-toggle',
+      'aria-pressed': 'false',
+    },
+    t('exp.loopOn'),
+  );
+  const loopRow = el(
+    'div',
+    { class: 'practice-loop' },
+    el(
+      'label',
+      { class: 'practice-range-field' },
+      el('span', { class: 'practice-label' }, t('exp.loopStart')),
+      startInput,
+    ),
+    el(
+      'label',
+      { class: 'practice-range-field' },
+      el('span', { class: 'practice-label' }, t('exp.loopEnd')),
+      endInput,
+    ),
+    el('div', { class: 'practice-loop-foot' }, rangeText, loopButton),
+  );
+  const hint = el('p', { class: 'practice-hint' }, t('exp.loopHint'));
+  const element = el(
+    'section',
+    { class: 'explanation-practice', 'aria-labelledby': 'practice-heading-placeholder', 'data-testid': 'practice-block' },
+    el('h3', { class: 'practice-heading' }, t('exp.practiceHeading')),
+    speedRow,
+    loopRow,
+    hint,
+  );
+  // 접근 가능한 이름: 제목을 id로 연결한다
+  const heading = element.querySelector<HTMLElement>('.practice-heading');
+  if (heading) {
+    heading.id = `practice-heading-${++expSeq}`;
+    element.setAttribute('aria-labelledby', heading.id);
+  }
+
+  function syncSpeed(): void {
+    slowButton.setAttribute('aria-pressed', String(state.rate < 1));
+    normalButton.setAttribute('aria-pressed', String(state.rate >= 1));
+    slowButton.classList.toggle('is-active', state.rate < 1);
+    normalButton.classList.toggle('is-active', state.rate >= 1);
+  }
+
+  function syncLoop(): void {
+    const start = Math.round(state.start * 10) / 10;
+    const end = Math.round(state.end * 10) / 10;
+    const valid = end - start >= 0.5;
+    rangeText.textContent = t('exp.loopRange', { start: start.toFixed(1), end: end.toFixed(1) });
+    loopButton.disabled = !valid;
+    loopButton.setAttribute('aria-pressed', String(state.loop && valid));
+    loopButton.textContent = state.loop && valid ? t('exp.loopOff') : t('exp.loopOn');
+    if (state.loop) {
+      if (valid) setPlayerLoopRange(start, end);
+      else {
+        state.loop = false;
+        setPlayerLoopRange(null);
+      }
+    }
+  }
+
+  slowButton.addEventListener('click', () => {
+    state.rate = 0.75;
+    setPlayerRate(0.75);
+    syncSpeed();
+  });
+  normalButton.addEventListener('click', () => {
+    state.rate = 1;
+    setPlayerRate(1);
+    syncSpeed();
+  });
+  startInput.addEventListener('input', () => {
+    state.start = Number(startInput.value);
+    if (state.start > state.end - 0.5) {
+      state.end = Math.min(max, state.start + 0.5);
+      endInput.value = String(state.end);
+    }
+    syncLoop();
+    if (state.loop && state.end - state.start >= 0.5) setPlayerLoopRange(state.start, state.end);
+  });
+  endInput.addEventListener('input', () => {
+    state.end = Number(endInput.value);
+    if (state.end < state.start + 0.5) {
+      state.start = Math.max(0, state.end - 0.5);
+      startInput.value = String(state.start);
+    }
+    syncLoop();
+    if (state.loop && state.end - state.start >= 0.5) setPlayerLoopRange(state.start, state.end);
+  });
+  loopButton.addEventListener('click', () => {
+    state.loop = !state.loop;
+    if (state.loop) setPlayerLoopRange(state.start, state.end);
+    else setPlayerLoopRange(null);
+    syncLoop();
+  });
+
+  syncSpeed();
+  syncLoop();
+  return { element, destroy: () => {} };
+}
+
+function buildCountryChallenge(stamp: SoundStamp, lang: ReturnType<typeof getLanguage>): HTMLElement {
+  const correct = countryLeaf(stamp.country);
+  const others = allCountryLeaves().filter((name) => name !== correct);
+  // 우표 ID로 결정적인 순서를 만들어 새로고침해도 같은 보기가 나오게 한다.
+  const seed = Array.from(stamp.id).reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+  const offset = others.length > 0 ? seed % others.length : 0;
+  const distractors: string[] = [];
+  for (let i = 0; i < others.length && distractors.length < 3; i++) {
+    const name = others[(offset + i * 3) % others.length];
+    if (!distractors.includes(name)) distractors.push(name);
+  }
+  const choices = [correct, ...distractors];
+  const shift = seed % choices.length;
+  const ordered = [...choices.slice(shift), ...choices.slice(0, shift)];
+
+  const feedback = el('p', {
+    class: 'country-feedback',
+    role: 'status',
+    'aria-live': 'polite',
+    'data-testid': 'country-feedback',
+    hidden: true,
+  });
+  const buttons: HTMLButtonElement[] = [];
+  const group = el('div', { class: 'country-choices', role: 'group', 'aria-label': t('exp.countryAnswerLabel') });
+  for (const leaf of ordered) {
+    const isCorrect = leaf === correct;
+    const button = el(
+      'button',
+      {
+        type: 'button',
+        class: 'choice country-choice',
+        'data-testid': `country-choice-${buttons.length}`,
+        dataset: { country: leaf, correct: String(isCorrect) },
+      },
+      localizePlace(leaf, lang),
+    );
+    button.addEventListener('click', () => {
+      for (const other of buttons) other.disabled = true;
+      button.classList.add(isCorrect ? 'is-correct' : 'is-wrong');
+      const correctButton = buttons.find((item) => item.dataset.correct === 'true');
+      if (correctButton) correctButton.classList.add('is-correct');
+      feedback.hidden = false;
+      feedback.dataset.result = isCorrect ? 'correct' : 'wrong';
+      feedback.textContent = t(isCorrect ? 'exp.countryCorrect' : 'exp.countryWrong', {
+        country: localizePlace(correct, lang),
+      });
+    });
+    buttons.push(button);
+    group.appendChild(button);
+  }
+
+  return el(
+    'section',
+    { class: 'country-challenge', 'data-testid': 'country-challenge' },
+    el('h3', { class: 'country-heading' }, t('exp.countryHeading')),
+    el('p', { class: 'country-note' }, t('exp.countryNote')),
+    group,
+    feedback,
+  );
+}
+
 /**
- * 해설 카드: 제목·위치·다시 듣기(횟수 제한 없음)·해설·감상 포인트·감상 노트·태그·출처/라이선스·수정 내역.
+ * 해설 카드: 제목·위치·다시 듣기(횟수 제한 없음)·자세히 듣기·해설·감상 포인트·감상 노트·태그·출처/라이선스·수정 내역·심화 도전.
  * 소리를 못 들어도 이 카드만으로 학습·수집이 가능하다.
  */
 export function createExplanationCard(options: ExplanationOptions): ExplanationController {
@@ -55,6 +297,10 @@ export function createExplanationCard(options: ExplanationOptions): ExplanationC
   const titleId = `exp-title-${seq}`;
   const compact = options.compact === true;
   const headingTag = options.headingLevel ?? (compact ? 'h3' : 'h2');
+
+  // 새 해설 카드를 열면 이전 카드의 듣기 도구 설정을 기본값으로 되돌린다.
+  setPlayerRate(1);
+  setPlayerLoopRange(null);
 
   const listen = createListenCard({
     stamp,
@@ -86,6 +332,7 @@ export function createExplanationCard(options: ExplanationOptions): ExplanationC
   const hero = el('div', { class: 'explanation-hero' }, mapSvg, meta);
 
   const replayBlock = el('div', { class: 'explanation-replay' }, listen.element);
+  const practice = compact ? null : buildPracticeBlock(stamp.durationSec);
 
   const facts = el(
     'dl',
@@ -129,6 +376,8 @@ export function createExplanationCard(options: ExplanationOptions): ExplanationC
     el('p', { class: 'map-disclaimer' }, t('exp.mapDisclaimer')),
   );
 
+  const countryChallenge = compact ? null : buildCountryChallenge(stamp, lang);
+
   const collectedNote = options.collectedNote
     ? el('p', { class: 'collected-note', 'data-testid': 'collected-note' }, options.collectedNote)
     : null;
@@ -161,10 +410,12 @@ export function createExplanationCard(options: ExplanationOptions): ExplanationC
     options.banner ?? null,
     hero,
     replayBlock,
+    practice ? practice.element : null,
     facts,
     noteBlock,
     tagList,
     sourceBlock,
+    countryChallenge,
     collectedNote,
     nextButton,
     footnote,
@@ -175,6 +426,11 @@ export function createExplanationCard(options: ExplanationOptions): ExplanationC
     listen,
     destroy() {
       listen.destroy();
+      practice?.destroy();
+      setPlayerRate(1);
+      setPlayerLoopRange(null);
+      if (getPlayerRate() !== 1) setPlayerRate(1);
+      stopClip();
     },
   };
 }

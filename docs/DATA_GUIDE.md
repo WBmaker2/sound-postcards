@@ -76,8 +76,8 @@
 | 항목 | 규격 |
 | --- | --- |
 | 길이 | 8~10초 (현재 예시 팩은 10초, 컨테이너 실측 약 9.99초) |
-| 파일 형식 | `.ogg` (Ogg Opus 48~64kbps 모노) 또는 `.mp3` (64kbps 모노) |
-| 파일 크기 | 120KB 이하 (10초 Opus 48kbps ≈ 60KB) |
+| 파일 형식 | `.ogg` (Ogg Opus 48~64kbps 모노) 또는 `.mp3` (64kbps 모노) + 같은 이름의 `.m4a` AAC 48kbps 모노 대체 파일(iOS Safari 등 Opus 미지원 브라우저용) |
+| 파일 크기 | 각 파일 120KB 이하 (10초 Opus/AAC 48kbps ≈ 60KB) |
 | 페이드 | 시작 50ms 페이드 인, 끝 50ms 페이드 아웃 |
 | 음량 | 피크 -3dBFS 정규화, 갑작스러운 큰 소리 없음 |
 | 경로/이름 | `public/audio/stamps/<id>.ogg` (예: `europe-03.ogg`, `audioSrc: "/audio/stamps/europe-03.ogg"`) |
@@ -97,6 +97,9 @@ ffmpeg -y -i edit.wav -af "volume=5.2dB" normalized.wav
 # 3) Ogg Opus 48kbps 모노로 인코딩
 ffmpeg -y -i normalized.wav -c:a libopus -b:a 48k -vbr off -ac 1 -application audio \
   -compression_level 10 -map_metadata -1 public/audio/stamps/europe-03.ogg
+
+# 4) iOS Safari 등 Opus 미지원 브라우저용 AAC(.m4a) 대체 파일 — 모든 .ogg에 대해 한 번에 생성
+npm run audio:fallbacks
 ```
 
 - 편집으로 원본의 어떤 부분을 잘랐는지 `modifiedNote`에 적습니다. 예: `"10초 편집(00:12~00:22), 50ms 페이드, -3dBFS 음량 정규화"`.
@@ -200,11 +203,13 @@ ffmpeg -y -i normalized.wav -c:a libopus -b:a 48k -vbr off -ac 1 -application au
 3. 검증과 테스트를 실행합니다.
 
 ```bash
-npm run validate:stamps   # 팩·라이선스·길이·오디오 파일(용량, ffprobe 실제 길이·모노·비트레이트) 검사
+npm run validate:stamps   # 팩·라이선스·길이·오디오 파일(.ogg+.m4a 용량, ffprobe 실제 길이·모노·비트레이트) 검사
+npm run validate:content  # 78개 우표 영어 번역·PLACE_EN·한/영 UI 사전 키·자리표시자 검사
 npm run typecheck
 npm test
 npm run build
-npm run test:e2e
+npm run size:check        # 첫 화면 전송량(gzip) 100KB 예산 검사
+npm run test:e2e          # Chromium 전체 + Firefox·WebKit 교차 브라우저 스모크
 ```
 
 `validate:stamps`가 확인하는 것 (기본 팩 30개 + 테마 팩 4종 × 12개 = 5개 팩 전체):
@@ -214,12 +219,15 @@ npm run test:e2e
 - 라이선스별 필수 필드, `sourceUrl` https, `recordedAt` 형식
 - `isSample: true`면 제목·국가·도시에 `"예시"` 포함
 - 금칙어
-- 오디오 파일 존재, 120KB 이하, (ffprobe가 있으면) 실제 길이 8~10초, 모노, opus/mp3, 비트레이트(권장 48~64kbps 범위 밖이면 경고)
+- 오디오 파일 존재, Ogg/MP3와 AAC(.m4a) 대체 파일 모두 120KB 이하, (ffprobe가 있으면) 실제 길이 8~10초, 모노, opus/mp3, 비트레이트(권장 48~64kbps 범위 밖이면 경고)
 - `public/audio/LICENSE.md`에 모든 우표 ID가 기록되어 있는지
+- `validate:content`는 우표 78개 영어 번역 4필드(한글 잔존·예시 접두사 포함), `PLACE_EN` 위치 조각, 한국어·영어 UI 사전 키와 `{자리표시자}` 일치를 확인합니다.
 
 ---
 
 ## 9. 예시 팩을 실제 현장음 팩으로 교체할 때
+
+> 실제 현장음 파일럿 12개 전용 절차·검수 서명표·템플릿은 [`docs/REAL_PACK_PILOT.md`](REAL_PACK_PILOT.md)와 [`docs/templates/field-pack-pilot.json`](templates/field-pack-pilot.json)에 있습니다. 먼저 파일럿 12개로 절차를 검증한 뒤 전체 팩으로 넓히는 것을 권장합니다.
 
 1. 30개 실제 음원을 위 절차대로 모으고 검수합니다.
 2. `public/audio/stamps/`의 파일을 실제 음원으로 바꾸고 `src/data/stamps-pack.ts`의 `stamps`·`licenseSummary`·`isSample`을 갱신합니다.

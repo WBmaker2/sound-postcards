@@ -1,7 +1,7 @@
 {
   "name": "sound-postcards",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "10초 소리 우표 — 세계의 10초 소리를 듣고 권역을 추리·수집하며 내 주변의 10초 소리를 기록하는 듣기 문화 앱",
   "scripts": {
@@ -11,12 +11,15 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test --project=chromium",
+    "test:e2e": "playwright test",
     "validate:stamps": "node scripts/validate-stamps.mjs",
     "license:generate": "node scripts/generate-license.mjs",
     "audio:generate": "node scripts/generate-audio.mjs",
     "audio:generate:themes": "node scripts/generate-theme-audio.mjs",
-    "verify": "npm run validate:stamps && npm run typecheck && npm test && npm run build"
+    "audio:fallbacks": "node scripts/generate-fallbacks.mjs",
+    "validate:content": "node scripts/validate-content.mjs",
+    "size:check": "node scripts/check-bundle-size.mjs",
+    "verify": "npm run validate:stamps && npm run validate:content && npm run typecheck && npm test && npm run build && npm run size:check"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
