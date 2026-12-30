@@ -4,6 +4,7 @@
 
 - 배포 주소: https://wbmaker2.github.io/sound-postcards/ (GitHub Pages)
 - 정적 웹 앱(PWA) · Vite + TypeScript + Vanilla CSS · 서버·계정·API·AI 없음
+- **한국어·English 지원**: 설정 → 언어에서 바꾸면 화면 문구와 78개 우표의 제목·힌트·해설·감상 포인트, 교사용 수업 카드·활동지, 도움말, 라이선스 표, 내보내기 카드 문구까지 바로 새 언어로 바뀝니다(선택은 기기에 저장).
 - 실행 중 외부 라이브러리·외부 요청 0건 (시스템 글꼴, 자체 제작 SVG 지도·아이콘)
 - 내장 우표 **78개 · 5개 팩**: 기본 팩 30개(6개 권역 × 5개) + 테마 소리 팩 4종(바다 소리 12 · 숲과 새 12 · 도시의 하루 12 · 축제와 음악 12, 각 12개)
   - 모두 **개발용 합성 예시 팩**이며 모든 카드에 `예시 소리` 배지, CC0-1.0
@@ -27,8 +28,8 @@ npm run preview      # 빌드 미리보기 (http://127.0.0.1:4173)
 ```bash
 npm run validate:stamps           # 5개 팩·우표 78개·라이선스·길이·오디오 파일 검증 (ffprobe가 있으면 실제 길이도 확인)
 npm run typecheck                 # TypeScript 검사
-npm test                          # Vitest 단위 테스트 117개
-npm run test:e2e                  # Playwright Chromium E2E 23개 (빌드 미리보기 서버 자동 실행)
+npm test                          # Vitest 단위 테스트 127개
+npm run test:e2e                  # Playwright Chromium E2E 26개 (빌드 미리보기 서버 자동 실행)
 npm run verify                    # validate:stamps + typecheck + test + build
 npm run audio:generate            # 기본 팩 합성 예시 음원 30개와 파형 피크 다시 만들기 (ffmpeg libopus 필요)
 npm run audio:generate:themes     # 테마 팩 합성 예시 음원 48개와 파형 피크 다시 만들기
@@ -48,6 +49,7 @@ Playwright의 오프라인 모드·서비스 워커·320px 뷰포트·모션 줄
 6. **테마 소리 팩** — 홈의 ‘테마 소리 팩’에서 바다·숲과 새·도시의 하루·축제와 음악을 주제로 12개씩 따로 모을 수 있어요. 기본 우표첩과 저장 공간이 분리되어 있습니다.
 7. **소리 감상 노트** — 해설 카드·우표 상세 창에서 ‘들리는 요소 3가지’와 ‘떠오르는 장면’을 적어 두면 이 기기에만 자동 저장되고, 해설의 ‘들어 볼 점’과 비교할 수 있어요.
 8. **내 소리 카드·달력·교사용 수업 카드** — 내 우표를 우표 모양 카드 PNG나 학교 소리 포스터(최근 5개, A4 가로 비율)로 저장하고, ‘내 우표 달력’에서 날짜별로 다시 듣고, ‘교사용 수업 카드’에서 40분 수업 흐름과 인쇄용 활동지(PDF 저장 포함)를 쓸 수 있어요.
+9. **English 화면** — 설정의 ‘언어’에서 English를 고르면 메뉴·퀴즈·해설·우표첩·라이선스·수업 카드·달력·내 소리 화면과 우표 78개의 해설이 모두 영어로 바뀌어요. 날짜·달력·카드 PNG 문구도 영어로 나와요.
 
 ## 화면
 
@@ -62,7 +64,7 @@ Playwright의 오프라인 모드·서비스 워커·320px 뷰포트·모션 줄
 | `#/calendar` | 내 우표 달력(날짜별 기록·월 이동·그날의 소리 재생) |
 | `#/teacher` | 교사용 수업 카드(40분 흐름·배려/안전 안내·인쇄용 활동지) |
 | `#/licenses` | 라이선스·출처(팩 선택, `?pack=...`) |
-| `#/settings` | 설정 |
+| `#/settings` | 설정(볼륨·글자 크기·테마·언어·모션 줄이기·오프라인 저장·데이터 안내) |
 
 ## 목소리·개인정보 원칙
 
@@ -78,7 +80,7 @@ Playwright의 오프라인 모드·서비스 워커·320px 뷰포트·모션 줄
 | localStorage `sound-postcards:v1:collection` | 기본 우표첩(모은 우표 ID·수집 시각) |
 | localStorage `sound-postcards:v1:collection:<packId>` | 테마 팩 우표첩(팩별로 분리: `theme-ocean-v1` 등) |
 | localStorage `sound-postcards:v1:notes` | 소리 감상 노트(우표별 들리는 요소 3가지·떠오르는 장면) — 기기 전용 |
-| localStorage `sound-postcards:v1:settings` | 설정(볼륨·글자 크기·테마·모션 줄이기) |
+| localStorage `sound-postcards:v1:settings` | 설정(볼륨·글자 크기·테마·모션 줄이기·언어) |
 | localStorage `sound-postcards:v1:packCacheState` | 오프라인 소리 팩 저장 상태 |
 | IndexedDB `sound-postcards` › `mySounds` | 내 우표(오디오 Blob + 메타, 최대 20개) — 기기 전용 |
 | Cache Storage `sound-pack-v1` | 오프라인 소리(첫 청취 또는 전체 저장) |
@@ -100,14 +102,15 @@ Playwright의 오프라인 모드·서비스 워커·320px 뷰포트·모션 줄
 │   ├── generate-icons.py         # PWA 아이콘 생성 (개발용)
 │   └── validate-stamps.mjs       # 5개 팩·오디오·LICENSE.md 검증
 ├── src/
-│   ├── main.ts
-│   ├── app/       # store(팩별 우표첩·노트), router, session, modal, offline, toast, view
+│   ├── main.ts    # 해시 라우터 — 홈 외 화면은 동적 import(코드 분할)
+│   ├── app/       # store(팩별 우표첩·노트·언어), router, session, modal, offline, toast, view
+│   ├── i18n/      # index.ts(한/영 UI 문자열 사전·t·tIn), content.ts(권역·무늬·태그·위치·날짜·팩 이름 번역)
 │   ├── domain/    # stamps, regions, quiz, collection, my-sounds, settings, notes, calendar, types
-│   ├── data/      # stamps-pack, theme-packs, waveforms·theme-waveforms(자동 생성), map-geometry, updates
+│   ├── data/      # stamps-pack, theme-packs, stamp-translations(78개 영어 번역·PLACE_EN), teacher-content, help-content, updates, waveforms·theme-waveforms(자동 생성), map-geometry
 │   ├── audio/     # player, waveform, recorder
-│   ├── export/    # card.ts (내 소리 카드 PNG·학교 소리 포스터 PNG)
+│   ├── export/    # card.ts (내 소리 카드 PNG·학교 소리 포스터 PNG, 언어별 문구)
 │   ├── storage/   # local, idb
-│   ├── ui/        # home, quiz-view, result, listen-card, listen-note, explanation-card, region-map, album, my-sounds, calendar, teacher, licenses, settings, modals, offline-pack, dom
+│   ├── ui/        # home, quiz-view, result, listen-card, listen-note, explanation-card, region-map, album, my-sounds, calendar, teacher, licenses, settings, modals, stamp-detail-modal, offline-pack, dom
 │   └── styles/main.css
 ├── tests/
 │   ├── unit/      # Vitest 단위 테스트
@@ -136,7 +139,8 @@ Playwright의 오프라인 모드·서비스 워커·320px 뷰포트·모션 줄
 - 설계 문서: [`docs/design/sound-postcards.md`](docs/design/sound-postcards.md) · 구현 계획: [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md)
 - 업데이트 내역: [`docs/UPDATELOG.md`](docs/UPDATELOG.md) (앱 홈의 ‘업데이트 내역’ 버튼에서도 볼 수 있음)
 
-## Phase 5 확장 (v0.2.0)
+## Phase 5 확장 (v0.2.0·v0.3.0)
 
-- **구현함**: 테마 소리 팩 4종(바다 소리 12·숲과 새 12·도시의 하루 12·축제와 음악 12, 팩별 우표첩·여행·라이선스), 내 소리 카드 PNG, 학교 소리 포스터 PNG(최근 5개·A4 가로 비율, 오프라인 반출용), 소리 감상 노트(로컬 저장·해설 비교), 교사용 수업 카드(40분 흐름)와 인쇄용 활동지(인쇄 창에서 PDF 저장), 내 우표 일기 달력.
-- **이번에 넣지 않음**: 다국어(영어) UI와 우표 해설 번역, 정밀 추리 모드(국가 선택 — 국가별 데이터·검수가 충분할 때).
+- **구현함 (v0.2.0)**: 테마 소리 팩 4종(바다 소리 12·숲과 새 12·도시의 하루 12·축제와 음악 12, 팩별 우표첩·여행·라이선스), 내 소리 카드 PNG, 학교 소리 포스터 PNG(최근 5개·A4 가로 비율, 오프라인 반출용), 소리 감상 노트(로컬 저장·해설 비교), 교사용 수업 카드(40분 흐름)와 인쇄용 활동지(인쇄 창에서 PDF 저장), 내 우표 일기 달력.
+- **구현함 (v0.3.0)**: 한국어·English 언어 설정(설정 → 언어). 동적 UI 문구(`src/i18n/index.ts`), 우표 78개 제목·힌트·해설·감상 포인트(`src/data/stamp-translations.ts`), 권역·무늬·장소 유형·라이선스·태그·국가/도시·제작자/수정 내역, 날짜·달력·감상 노트·내 소리·카드 PNG 문구, 도움말·업데이트 내역·교사용 수업 카드·활동지·라이선스 표까지 영어로 표시합니다. 언어 선택은 기기에 저장되며, 홈 외 화면은 동적 import로 분할해 첫 화면 전송량을 줄였습니다.
+- **이번에 넣지 않음**: 정밀 추리 모드(국가 선택 — 국가별 데이터·검수가 충분할 때).

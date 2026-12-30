@@ -1,6 +1,8 @@
 import { computePeaks } from '../audio/waveform';
 import { formatDuration } from '../domain/my-sounds';
 import type { MySoundRecord } from '../domain/types';
+import { getLanguage, t } from '../i18n';
+import { formatShortDate, mySoundTagLabel } from '../i18n/content';
 
 /**
  * 내 소리 카드 PNG와 학교 소리 포스터 PNG를 브라우저 캔버스로 그린다.
@@ -109,6 +111,7 @@ export function sanitizeCardFilename(title: string, prefix = 'sound-postcard'): 
 }
 
 function formatCardDate(timestamp: number): string {
+  if (getLanguage() === 'en') return formatShortDate(timestamp, 'en');
   const d = new Date(timestamp);
   return `${d.getFullYear()}. ${String(d.getMonth() + 1).padStart(2, '0')}. ${String(d.getDate()).padStart(2, '0')}.`;
 }
@@ -177,7 +180,7 @@ function drawTags(ctx: Ctx, tags: string[], x: number, y: number, maxWidth: numb
   ctx.font = `700 ${fontSize}px ${FONT_SANS}`;
   ctx.textBaseline = 'middle';
   for (const tag of tags) {
-    const label = `#${tag}`;
+    const label = `#${mySoundTagLabel(tag, getLanguage())}`;
     const textWidth = ctx.measureText(label).width;
     const pillW = textWidth + fontSize * 1.2;
     const pillH = fontSize * 1.85;
@@ -263,16 +266,16 @@ export function createMySoundCardCanvas(input: CardInput): HTMLCanvasElement {
   }
   ctx.fillStyle = COLORS.white;
   ctx.font = `800 46px ${FONT_SANS}`;
-  ctx.fillText('10초 소리 우표', bandX + 36, bandY + 66);
+  ctx.fillText(t('card.bandTitle'), bandX + 36, bandY + 66);
   ctx.font = `600 26px ${FONT_SANS}`;
   ctx.fillStyle = '#FFE5DC';
-  ctx.fillText('내 우표 · 이 기기에만 저장한 소리', bandX + 36, bandY + 112);
+  ctx.fillText(t('card.bandSub'), bandX + 36, bandY + 112);
   fillRoundRect(ctx, bandX + bandW - 150, bandY + 42, 112, 68, 16, COLORS.gold);
   ctx.fillStyle = COLORS.goldInk;
   ctx.font = `800 36px ${FONT_MONO}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('10초', bandX + bandW - 94, bandY + 78);
+  ctx.fillText(t('card.bandMark'), bandX + bandW - 94, bandY + 78);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
 
@@ -293,7 +296,7 @@ export function createMySoundCardCanvas(input: CardInput): HTMLCanvasElement {
   cursorY -= titleLines.length > 1 ? 20 : 24;
 
   // 설명
-  const description = input.description.trim() || '설명 없이 담아 둔 10초 소리예요.';
+  const description = input.description.trim() || t('card.emptyDesc');
   ctx.fillStyle = COLORS.inkSoft;
   ctx.font = `500 34px ${FONT_SANS}`;
   const descLines = wrapCanvasText(ctx, description, maxTextWidth, 3);
@@ -312,7 +315,7 @@ export function createMySoundCardCanvas(input: CardInput): HTMLCanvasElement {
   if (input.placeNote.trim().length > 0) {
     ctx.fillStyle = COLORS.inkSoft;
     ctx.font = `600 30px ${FONT_SANS}`;
-    const placeLines = wrapCanvasText(ctx, `장소 메모 · ${input.placeNote.trim()}`, maxTextWidth, 1);
+    const placeLines = wrapCanvasText(ctx, t('card.placeNote', { note: input.placeNote.trim() }), maxTextWidth, 1);
     if (placeLines[0]) {
       ctx.fillText(placeLines[0], titleX, afterTagsY + 28);
       afterTagsY += 44;
@@ -331,7 +334,7 @@ export function createMySoundCardCanvas(input: CardInput): HTMLCanvasElement {
   ctx.setLineDash([]);
   ctx.fillStyle = COLORS.inkMute;
   ctx.font = `600 28px ${FONT_MONO}`;
-  ctx.fillText(`${formatCardDate(input.createdAt)}  ·  길이 ${formatDuration(input.durationSec)}`, titleX, footerY + 58);
+  ctx.fillText(t('card.footer', { date: formatCardDate(input.createdAt), dur: formatDuration(input.durationSec) }), titleX, footerY + 58);
 
   // 오른쪽 아래 작은 소인 고리
   const sealX = cx + cw - 118;
@@ -349,7 +352,7 @@ export function createMySoundCardCanvas(input: CardInput): HTMLCanvasElement {
   ctx.fillStyle = COLORS.accent;
   ctx.font = `800 22px ${FONT_SANS}`;
   ctx.textAlign = 'center';
-  ctx.fillText('내 소리', sealX, sealY + 8);
+  ctx.fillText(t('card.seal'), sealX, sealY + 8);
   ctx.textAlign = 'left';
 
   return canvas;
@@ -426,13 +429,13 @@ export function createSchoolPosterCanvas(cards: PosterCardInput[]): HTMLCanvasEl
   // 머리글
   ctx.fillStyle = COLORS.accent;
   ctx.font = `800 28px ${FONT_SANS}`;
-  ctx.fillText('10초 소리 우표 · 함께 만든 소리 지도', 70, 84);
+  ctx.fillText(t('poster.kicker'), 70, 84);
   ctx.fillStyle = COLORS.ink;
   ctx.font = `700 78px ${FONT_SERIF}`;
-  ctx.fillText('우리 학교 10초 소리 지도', 68, 168);
+  ctx.fillText(t('poster.title'), 68, 168);
   ctx.fillStyle = COLORS.inkSoft;
   ctx.font = `500 28px ${FONT_SANS}`;
-  ctx.fillText('우리가 직접 기록한 10초 소리를 모아 보았어요. 소리는 이 기기 안에서만 카드로 만들어졌어요.', 70, 212);
+  ctx.fillText(t('poster.lead'), 70, 212);
 
   const slots = [
     { x: 70, y: 262 },
@@ -456,7 +459,7 @@ export function createSchoolPosterCanvas(cards: PosterCardInput[]): HTMLCanvasEl
       ctx.fillStyle = COLORS.inkMute;
       ctx.font = `600 26px ${FONT_SANS}`;
       ctx.textAlign = 'center';
-      ctx.fillText('소리를 더 기록해 채워 보세요', slot.x + cardW / 2, slot.y + cardH / 2);
+      ctx.fillText(t('poster.empty'), slot.x + cardW / 2, slot.y + cardH / 2);
       ctx.textAlign = 'left';
       continue;
     }
@@ -467,7 +470,7 @@ export function createSchoolPosterCanvas(cards: PosterCardInput[]): HTMLCanvasEl
     fillRoundRect(ctx, slot.x + 18, slot.y + 18, cardW - 36, 58, 12, COLORS.accent);
     ctx.fillStyle = COLORS.white;
     ctx.font = `800 24px ${FONT_SANS}`;
-    ctx.fillText(`내 우표 ${String(card.index + 1).padStart(2, '0')}`, slot.x + 34, slot.y + 56);
+    ctx.fillText(t('poster.cardLabel', { n: String(card.index + 1).padStart(2, '0') }), slot.x + 34, slot.y + 56);
     ctx.textAlign = 'right';
     ctx.font = `700 20px ${FONT_MONO}`;
     ctx.fillText(formatDuration(card.durationSec), slot.x + cardW - 32, slot.y + 55);
@@ -484,7 +487,7 @@ export function createSchoolPosterCanvas(cards: PosterCardInput[]): HTMLCanvasEl
     // 파형
     drawWaveform(ctx, card.peaks, slot.x + 26, slot.y + 188, cardW - 52, 96, 2.6);
     // 태그·날짜
-    const tagsText = card.tags.map((tag) => `#${tag}`).join(' ');
+    const tagsText = card.tags.map((tag) => `#${mySoundTagLabel(tag, getLanguage())}`).join(' ');
     ctx.fillStyle = COLORS.accentInk;
     ctx.font = `700 22px ${FONT_SANS}`;
     ctx.fillText(wrapCanvasText(ctx, tagsText, cardW - 48, 1)[0] ?? '', slot.x + 24, slot.y + 322);
@@ -495,7 +498,7 @@ export function createSchoolPosterCanvas(cards: PosterCardInput[]): HTMLCanvasEl
 
   ctx.fillStyle = COLORS.inkMute;
   ctx.font = `600 22px ${FONT_SANS}`;
-  ctx.fillText('10초 소리 우표 — ‘내 10초 소리 기록’에서 최근 5개를 모아 만든 포스터예요.', 70, height - 42);
+  ctx.fillText(t('poster.foot'), 70, height - 42);
   return canvas;
 }
 

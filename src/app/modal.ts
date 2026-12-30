@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 export type ModalActionKind = 'primary' | 'secondary' | 'danger' | 'ghost';
 
 export interface ModalAction {
@@ -133,7 +135,7 @@ export function openModal(options: ModalOptions): { close: () => void; dialog: H
     const closeButton = document.createElement('button');
     closeButton.type = 'button';
     closeButton.className = 'icon-btn modal-close';
-    closeButton.setAttribute('aria-label', '닫기');
+    closeButton.setAttribute('aria-label', t('common.close'));
     closeButton.innerHTML =
       '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
     closeButton.addEventListener('click', () => closeEntry(entry));
@@ -230,7 +232,7 @@ export function confirmModal(options: ConfirmOptions): Promise<boolean> {
       onClose: () => finish(false),
       actions: [
         {
-          label: options.cancelLabel ?? '취소',
+          label: options.cancelLabel ?? t('common.cancel'),
           kind: 'secondary',
           testId: `${prefix}-cancel`,
           autofocus: true,

@@ -1,3 +1,4 @@
+import { getLanguage, tIn, type Language } from '../i18n';
 import type { MySoundMeta, MySoundRecord } from './types';
 
 export const MY_SOUND_TAGS = ['자연', '물', '거리', '교통', '시장', '집', '동물', '축제', '기타'] as const;
@@ -39,35 +40,38 @@ function charLength(value: string): number {
 }
 
 /** 입력값(trim 후 기준)을 검사한다. UI는 이 결과의 필드별 오류를 보여 준다. */
-export function validateMySoundDraft(draft: MySoundDraft): { ok: boolean; errors: MySoundErrors } {
+export function validateMySoundDraft(
+  draft: MySoundDraft,
+  lang: Language = getLanguage(),
+): { ok: boolean; errors: MySoundErrors } {
   const errors: MySoundErrors = {};
   const title = draft.title.trim();
   const description = draft.description.trim();
   const placeNote = draft.placeNote.trim();
 
   if (title.length === 0) {
-    errors.title = '제목을 적어 주세요.';
+    errors.title = tIn(lang, 'my.errTitleRequired');
   } else if (charLength(title) > MY_SOUND_LIMITS.title) {
-    errors.title = `제목은 ${MY_SOUND_LIMITS.title}자까지 쓸 수 있어요.`;
+    errors.title = tIn(lang, 'my.errTitleLong', { max: MY_SOUND_LIMITS.title });
   }
 
   if (charLength(description) > MY_SOUND_LIMITS.description) {
-    errors.description = `설명은 ${MY_SOUND_LIMITS.description}자까지 쓸 수 있어요.`;
+    errors.description = tIn(lang, 'my.errDescLong', { max: MY_SOUND_LIMITS.description });
   }
 
   if (!Array.isArray(draft.tags) || draft.tags.length < MY_SOUND_LIMITS.tagsMin) {
-    errors.tags = '태그를 1개 이상 골라 주세요.';
+    errors.tags = tIn(lang, 'my.errTagsMin');
   } else if (draft.tags.length > MY_SOUND_LIMITS.tagsMax) {
-    errors.tags = `태그는 ${MY_SOUND_LIMITS.tagsMax}개까지 고를 수 있어요.`;
+    errors.tags = tIn(lang, 'my.errTagsMax', { max: MY_SOUND_LIMITS.tagsMax });
   } else {
     const unique = new Set(draft.tags);
-    if (unique.size !== draft.tags.length) errors.tags = '같은 태그를 두 번 고를 수 없어요.';
+    if (unique.size !== draft.tags.length) errors.tags = tIn(lang, 'my.errTagsDup');
     const unknown = draft.tags.find((tag) => !(MY_SOUND_TAGS as readonly string[]).includes(tag));
-    if (unknown) errors.tags = '허용되지 않은 태그가 있어요.';
+    if (unknown) errors.tags = tIn(lang, 'my.errTagsUnknown');
   }
 
   if (charLength(placeNote) > MY_SOUND_LIMITS.placeNote) {
-    errors.placeNote = `장소 메모는 ${MY_SOUND_LIMITS.placeNote}자까지 쓸 수 있어요.`;
+    errors.placeNote = tIn(lang, 'my.errPlaceLong', { max: MY_SOUND_LIMITS.placeNote });
   }
 
   return { ok: Object.keys(errors).length === 0, errors };
@@ -85,12 +89,12 @@ export function cleanMySoundDraft(draft: MySoundDraft): MySoundDraft {
 }
 
 /** 녹음 길이(초) 검증: 1초 미만이면 안내 문구, 정상이면 null */
-export function validateRecordedDuration(durationSec: number): string | null {
+export function validateRecordedDuration(durationSec: number, lang: Language = getLanguage()): string | null {
   if (!Number.isFinite(durationSec) || durationSec < MY_SOUND_LIMITS.minDurationSec) {
-    return TOO_SHORT_MESSAGE;
+    return tIn(lang, 'my.tooShort');
   }
   if (durationSec > MY_SOUND_LIMITS.maxDurationSec + 0.5) {
-    return '녹음은 10초를 넘을 수 없어요.';
+    return tIn(lang, 'my.tooLong');
   }
   return null;
 }

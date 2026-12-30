@@ -5,6 +5,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fontSize: 'md',
   theme: 'light',
   reducedMotion: false,
+  language: 'ko',
 };
 
 export function clampVolume(value: number): number {
@@ -22,5 +23,6 @@ export function normalizeSettings(raw: unknown): Settings {
     theme: source.theme === 'dark' || source.theme === 'light' ? source.theme : DEFAULT_SETTINGS.theme,
     reducedMotion:
       typeof source.reducedMotion === 'boolean' ? source.reducedMotion : DEFAULT_SETTINGS.reducedMotion,
+    language: source.language === 'en' || source.language === 'ko' ? source.language : DEFAULT_SETTINGS.language,
   };
 }

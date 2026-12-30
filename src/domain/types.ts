@@ -75,4 +75,6 @@ export type Settings = {
   fontSize: 'md' | 'lg';
   theme: 'light' | 'dark';
   reducedMotion: boolean;
+  /** UI·우표 해설 언어 (한국어 / English) */
+  language: 'ko' | 'en';
 };

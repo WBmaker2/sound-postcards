@@ -1,3 +1,5 @@
+import { formatDateKeyFull, formatMonthName } from '../i18n/content';
+import type { Language } from '../i18n';
 import { formatLocalDate } from './stamps';
 
 export interface CalendarCell {
@@ -56,15 +58,11 @@ export function latestRecordDateInMonth<T extends { createdAt: number }>(
   return latest;
 }
 
-export function formatMonthLabel(year: number, monthIndex: number): string {
-  return `${year}년 ${monthIndex + 1}월`;
+export function formatMonthLabel(year: number, monthIndex: number, lang: Language = 'ko'): string {
+  return formatMonthName(year, monthIndex, lang);
 }
 
-/** "2026-12-30" → "2026년 12월 30일 (수)" 같은 읽기용 라벨 */
-export function formatDateKeyLabel(dateStr: string): string {
-  const [year, month, day] = dateStr.split('-').map(Number);
-  if (!year || !month || !day) return dateStr;
-  const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
-  const weekday = weekdays[new Date(year, month - 1, day).getDay()];
-  return `${year}년 ${month}월 ${day}일 (${weekday})`;
+/** "2026-12-30" → "2026년 12월 30일 (수)" 같은 읽기용 라벨 (영어면 "December 30, 2026 (Wed)") */
+export function formatDateKeyLabel(dateStr: string, lang: Language = 'ko'): string {
+  return formatDateKeyFull(dateStr, lang);
 }

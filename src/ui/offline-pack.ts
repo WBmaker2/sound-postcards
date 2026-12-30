@@ -6,12 +6,11 @@ import {
   type PackCacheProgress,
 } from '../app/offline';
 import { stampsPack } from '../data/stamps-pack';
+import { t } from '../i18n';
 import { el, icon } from './dom';
 
 const TOTAL = stampsPack.stamps.length;
 const urls = packAudioUrls(stampsPack);
-/** 30개 합계 약 1.8MB (각 약 60KB) */
-const PACK_SIZE_LABEL = '약 1.8MB';
 
 export interface OfflinePackPanelOptions {
   compact?: boolean;
@@ -25,7 +24,7 @@ export interface OfflinePackPanelController {
 }
 
 /**
- * 오프라인 소리 팩 저장 패널 (설정·우표첩에서 공용).
+ * 오프라인 소리 팩 저장 패널 (설정·우표첩에서 공용, 기본 팩 30개).
  * 페이지 CSP가 connect-src 'none'이라 서비스 워커에 캐시를 맡기고 진행률만 받아 표시한다.
  */
 export function createOfflinePackPanel(options: OfflinePackPanelOptions = {}): OfflinePackPanelController {
@@ -40,19 +39,15 @@ export function createOfflinePackPanel(options: OfflinePackPanelOptions = {}): O
   let message = '';
   let destroyed = false;
 
-  const statusText = el('p', { class: 'offline-status', 'data-testid': `${prefix}-status` }, '이 기기에 저장된 소리를 확인하고 있어요…');
-  const sizeNote = el(
-    'p',
-    { class: 'offline-size-note' },
-    `소리 30개를 모두 저장하면 약 1.8MB의 공간을 써요. 한 번 들은 소리는 저절로 이 기기에 저장돼요.`,
-  );
+  const statusText = el('p', { class: 'offline-status', 'data-testid': `${prefix}-status` }, t('offline.checking'));
+  const sizeNote = el('p', { class: 'offline-size-note' }, t('offline.sizeNote'));
   const progressFill = el('div', { class: 'progress-fill' });
   const progressBar = el(
     'div',
     {
       class: 'progress-track',
       role: 'progressbar',
-      'aria-label': '오프라인 소리 팩 저장 진행률',
+      'aria-label': t('offline.progressAria'),
       'aria-valuemin': '0',
       'aria-valuemax': String(TOTAL),
       'aria-valuenow': '0',
@@ -69,6 +64,7 @@ export function createOfflinePackPanel(options: OfflinePackPanelOptions = {}): O
     hidden: true,
   });
   const iconWrap = el('span', { class: 'btn-icon', 'aria-hidden': 'true' }, icon('download', 20));
+  const labelSpan = el('span', { class: 'offline-button-label' }, t('offline.defaultBtn'));
   const button = el(
     'button',
     {
@@ -77,7 +73,7 @@ export function createOfflinePackPanel(options: OfflinePackPanelOptions = {}): O
       'data-testid': `${prefix}-button`,
     },
     iconWrap,
-    el('span', { class: 'offline-button-label' }, '오프라인 소리 팩 저장'),
+    labelSpan,
   );
   const noteForUnsupported = el('p', { class: 'offline-unsupported', hidden: true });
 
@@ -95,16 +91,12 @@ export function createOfflinePackPanel(options: OfflinePackPanelOptions = {}): O
 
   function paint(): void {
     if (destroyed) return;
-    const label = button.querySelector<HTMLElement>('.offline-button-label');
-    const iconSpan = button.querySelector<HTMLElement>('.btn-icon');
-
     if (supported === false) {
-      statusText.textContent = `이 기기에 저장된 소리: 확인할 수 없어요`;
+      statusText.textContent = t('offline.unsupportedStatus');
       button.disabled = true;
-      if (label) label.textContent = '오프라인 소리 팩 저장';
+      labelSpan.textContent = t('offline.defaultBtn');
       noteForUnsupported.hidden = false;
-      noteForUnsupported.textContent =
-        '오프라인 소리 팩 저장은 배포된 앱(HTTPS 또는 localhost)의 서비스 워커가 준비됐을 때 쓸 수 있어요. 지금은 한 번 들은 소리만 기기에 남아요.';
+      noteForUnsupported.textContent = t('offline.unsupportedNote');
       progressBar.hidden = true;
       progressText.hidden = true;
       messageText.hidden = true;
@@ -116,7 +108,7 @@ export function createOfflinePackPanel(options: OfflinePackPanelOptions = {}): O
     noteForUnsupported.hidden = true;
     button.hidden = false;
     if (supported === null) {
-      statusText.textContent = '이 기기에 저장된 소리를 확인하고 있어요…';
+      statusText.textContent = t('offline.checking');
       button.disabled = true;
       sizeNote.hidden = compact ? true : false;
       return;
@@ -125,39 +117,41 @@ export function createOfflinePackPanel(options: OfflinePackPanelOptions = {}): O
     // supported === true
     if (busy && progress) {
       const activeTotal = progress.total > 0 ? progress.total : TOTAL;
-      statusText.textContent = `오프라인 소리 팩을 저장하는 중이에요. (${progress.processed} / ${activeTotal})`;
+      statusText.textContent = t('offline.savingStatus', { processed: progress.processed, total: activeTotal });
       progressBar.hidden = false;
       progressBar.setAttribute('aria-valuemax', String(activeTotal));
       progressBar.setAttribute('aria-valuenow', String(progress.processed));
       progressFill.style.width = `${activeTotal > 0 ? (progress.processed / activeTotal) * 100 : 0}%`;
       progressText.hidden = false;
-      progressText.textContent = `저장 ${progress.processed} / ${activeTotal} · 남은 소리 ${Math.max(0, activeTotal - progress.processed)}개`;
+      progressText.textContent = t('offline.progressText', {
+        processed: progress.processed,
+        total: activeTotal,
+        left: Math.max(0, activeTotal - progress.processed),
+      });
       button.disabled = true;
-      if (label) label.textContent = `저장하는 중… (${progress.processed} / ${activeTotal})`;
-      if (iconSpan) iconSpan.replaceChildren(icon('headphones', 20));
+      labelSpan.textContent = t('offline.savingBtn', { processed: progress.processed, total: activeTotal });
+      iconWrap.replaceChildren(icon('headphones', 20));
     } else {
       progressBar.hidden = true;
       progressText.hidden = true;
       if (cachedCount >= TOTAL) {
-        statusText.textContent = `이 기기에 저장된 소리: ${cachedCount} / ${TOTAL}`;
+        statusText.textContent = t('offline.countStatus', { cached: cachedCount, total: TOTAL });
         button.disabled = true;
-        if (label) label.textContent = '30개 모두 저장됨';
-        if (iconSpan) iconSpan.replaceChildren(icon('check', 20));
+        labelSpan.textContent = t('offline.allSavedBtn');
+        iconWrap.replaceChildren(icon('check', 20));
       } else if (failedUrls.length > 0) {
-        statusText.textContent = `이 기기에 저장된 소리: ${cachedCount} / ${TOTAL}`;
+        statusText.textContent = t('offline.countStatus', { cached: cachedCount, total: TOTAL });
         button.disabled = false;
-        if (label) label.textContent = `저장하지 못한 ${failedUrls.length}개 다시 시도`;
-        if (iconSpan) iconSpan.replaceChildren(icon('download', 20));
+        labelSpan.textContent = t('offline.retryBtn', { n: failedUrls.length });
+        iconWrap.replaceChildren(icon('download', 20));
       } else {
-        statusText.textContent = `이 기기에 저장된 소리: ${cachedCount} / ${TOTAL}`;
+        statusText.textContent = t('offline.countStatus', { cached: cachedCount, total: TOTAL });
         button.disabled = false;
-        if (label) {
-          label.textContent =
-            cachedCount > 0
-              ? `오프라인 소리 팩 저장 (남은 ${TOTAL - cachedCount}개)`
-              : `오프라인 소리 팩 저장 (30개 · ${PACK_SIZE_LABEL})`;
-        }
-        if (iconSpan) iconSpan.replaceChildren(icon('download', 20));
+        labelSpan.textContent =
+          cachedCount > 0
+            ? t('offline.saveRemainingBtn', { n: TOTAL - cachedCount })
+            : t('offline.saveAllBtn');
+        iconWrap.replaceChildren(icon('download', 20));
       }
     }
     sizeNote.hidden = compact ? true : false;
@@ -213,11 +207,11 @@ export function createOfflinePackPanel(options: OfflinePackPanelOptions = {}): O
     }
     failedUrls = outcome.failed;
     if (failedUrls.length === 0 && cachedCount >= TOTAL) {
-      message = `소리 ${TOTAL}개를 모두 이 기기에 저장했어요. 이제 인터넷이 없어도 들을 수 있어요.`;
+      message = t('offline.msgAll');
     } else if (failedUrls.length > 0) {
-      message = `소리 ${cachedCount}개를 저장했어요. ${failedUrls.length}개는 저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.`;
+      message = t('offline.msgPartial', { cached: cachedCount, failed: failedUrls.length });
     } else {
-      message = `소리 ${cachedCount}개를 이 기기에 저장했어요.`;
+      message = t('offline.msgSome', { cached: cachedCount });
     }
     paint();
   }

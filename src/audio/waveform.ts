@@ -1,5 +1,6 @@
 import { THEME_WAVEFORMS } from '../data/theme-waveforms';
 import { WAVEFORM_PEAK_COUNT, WAVEFORMS } from '../data/waveforms';
+import { tIn, type Language } from '../i18n';
 
 /** 샘플 배열에서 구간별 최대 진폭(0~1)을 뽑는다. 빈 버퍼는 0으로 채운 배열을 돌려준다. */
 export function computePeaks(samples: Float32Array | number[], buckets = WAVEFORM_PEAK_COUNT): number[] {
@@ -53,8 +54,8 @@ export function waveformForStamp(stampId: string): number[] {
 }
 
 /** 파형 모양을 말로 설명한다(스크린리더용 그림 설명). */
-export function describeWaveform(peaks: readonly number[]): string {
-  if (!peaks || peaks.length === 0) return '10초 파형이에요. 파형 정보가 없어요.';
+export function describeWaveform(peaks: readonly number[], lang: Language = 'ko'): string {
+  if (!peaks || peaks.length === 0) return tIn(lang, 'wave.empty');
   const third = Math.max(1, Math.floor(peaks.length / 3));
   const avg = (from: number, to: number) => {
     let sum = 0;
@@ -65,17 +66,11 @@ export function describeWaveform(peaks: readonly number[]): string {
   const middle = avg(third, third * 2);
   const last = avg(third * 2, peaks.length);
   const loudest = Math.max(first, middle, last);
-  if (loudest < 0.02) return '10초 파형이에요. 소리 크기가 아주 작게 보여요.';
-  if (middle > first * 1.25 && middle > last * 1.25) {
-    return '10초 파형, 가운데에서 소리가 커졌다가 잠잠해져요.';
-  }
-  if (last > first * 1.25 && last > middle * 1.1) {
-    return '10초 파형, 뒤로 갈수록 소리가 커져요.';
-  }
-  if (first > last * 1.25 && first > middle * 1.1) {
-    return '10초 파형, 앞에서 소리가 크고 뒤로 갈수록 잦아들어요.';
-  }
-  return '10초 파형, 처음부터 끝까지 소리가 비교적 고르게 이어져요.';
+  if (loudest < 0.02) return tIn(lang, 'wave.quiet');
+  if (middle > first * 1.25 && middle > last * 1.25) return tIn(lang, 'wave.middle');
+  if (last > first * 1.25 && last > middle * 1.1) return tIn(lang, 'wave.end');
+  if (first > last * 1.25 && first > middle * 1.1) return tIn(lang, 'wave.start');
+  return tIn(lang, 'wave.steady');
 }
 
 export interface WaveformPalette {

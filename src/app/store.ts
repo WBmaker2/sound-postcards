@@ -1,4 +1,5 @@
 import { setPlayerVolume } from '../audio/player';
+import { t, setLanguage } from '../i18n';
 import { MAIN_PACK_ID, THEME_PACKS } from '../data/theme-packs';
 import { stampsPack } from '../data/stamps-pack';
 import { addStamp, emptyCollection, regionProgress, totalCollected, type RegionProgress } from '../domain/collection';
@@ -83,8 +84,15 @@ function applyDocumentSettings(): void {
   root.dataset.theme = state.settings.theme;
   root.dataset.fontSize = state.settings.fontSize;
   root.dataset.motion = effectiveReducedMotion() ? 'reduce' : 'full';
+  root.lang = state.settings.language === 'en' ? 'en' : 'ko';
+  setLanguage(state.settings.language);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', state.settings.theme === 'dark' ? '#14181F' : '#F4EDE0');
+  // 앱 바깥(index.html)에 정적으로 들어 있는 안내 문구도 언어에 맞춘다.
+  const banner = document.getElementById('offline-banner');
+  if (banner) banner.textContent = t('banner.offline');
+  const skipLink = document.querySelector('.skip-link');
+  if (skipLink) skipLink.textContent = t('skip.link');
   setPlayerVolume(state.settings.volume);
 }
 

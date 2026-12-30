@@ -11,12 +11,14 @@ import {
 import { formatDuration } from '../domain/my-sounds';
 import { formatLocalDate } from '../domain/stamps';
 import type { MySoundRecord } from '../domain/types';
+import { getLanguage, t } from '../i18n';
+import { formatDateLong, mySoundTagLabel, weekdayNames } from '../i18n/content';
 import { el, icon } from './dom';
-
-const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
 /** 내 우표 일기 달력: 날짜별로 기록한 내 우표를 월 달력으로 보고 그날의 소리를 들어 본다. */
 export function renderCalendarView(): View {
+  const lang = getLanguage();
+  const WEEKDAYS = weekdayNames(lang, 'short');
   const now = new Date();
   let year = now.getFullYear();
   let monthIndex = now.getMonth();
@@ -36,16 +38,17 @@ export function renderCalendarView(): View {
   const topbar = el(
     'header',
     { class: 'topbar' },
-    el('a', { class: 'topbar-back', href: '#/my' }, icon('back', 20), el('span', {}, '내 소리')),
-    el('div', { class: 'topbar-title-wrap' }, el('h1', { class: 'topbar-title' }, '내 우표 달력'), el('span', { class: 'topbar-note topbar-subnote' }, '기기에만 저장')),
+    el('a', { class: 'topbar-back', href: '#/my' }, icon('back', 20), el('span', {}, t('nav.mySounds'))),
+    el(
+      'div',
+      { class: 'topbar-title-wrap' },
+      el('h1', { class: 'topbar-title' }, t('cal.title')),
+      el('span', { class: 'topbar-note topbar-subnote' }, t('cal.topNote')),
+    ),
     totalSpan,
   );
 
-  const intro = el(
-    'p',
-    { class: 'calendar-intro' },
-    '날짜별로 기록한 내 우표를 달력에서 모아 봐요. 숫자가 있는 날짜를 누르면 그날의 소리를 다시 들을 수 있어요.',
-  );
+  const intro = el('p', { class: 'calendar-intro' }, t('cal.intro'));
 
   const monthLabel = el('h2', {
     class: 'calendar-month',
@@ -60,11 +63,11 @@ export function renderCalendarView(): View {
       type: 'button',
       class: 'btn btn-secondary btn-small calendar-nav-btn',
       'data-testid': 'calendar-prev',
-      'aria-label': '이전 달',
+      'aria-label': t('cal.prevMonth'),
       onclick: () => shiftMonth(-1),
     },
     icon('back', 18),
-    el('span', { 'aria-hidden': 'true' }, '이전 달'),
+    el('span', { 'aria-hidden': 'true' }, t('cal.prevMonthShort')),
   );
   const todayButton = el(
     'button',
@@ -80,7 +83,7 @@ export function renderCalendarView(): View {
         paintAll();
       },
     },
-    '이번 달',
+    t('cal.thisMonth'),
   );
   const nextButton = el(
     'button',
@@ -88,10 +91,10 @@ export function renderCalendarView(): View {
       type: 'button',
       class: 'btn btn-secondary btn-small calendar-nav-btn',
       'data-testid': 'calendar-next',
-      'aria-label': '다음 달',
+      'aria-label': t('cal.nextMonth'),
       onclick: () => shiftMonth(1),
     },
-    el('span', { 'aria-hidden': 'true' }, '다음 달'),
+    el('span', { 'aria-hidden': 'true' }, t('cal.nextMonthShort')),
     icon('arrow', 18),
   );
   const monthBar = el(
@@ -114,8 +117,8 @@ export function renderCalendarView(): View {
     el(
       'div',
       { class: 'calendar-actions' },
-      el('a', { class: 'btn btn-secondary', href: '#/my', 'data-testid': 'calendar-go-my' }, icon('mic', 18), el('span', {}, '소리 기록하러 가기')),
-      el('a', { class: 'btn btn-secondary', href: '#/teacher' }, icon('print', 18), el('span', {}, '교사용 수업 카드')),
+      el('a', { class: 'btn btn-secondary', href: '#/my', 'data-testid': 'calendar-go-my' }, icon('mic', 18), el('span', {}, t('cal.recordBtn'))),
+      el('a', { class: 'btn btn-secondary', href: '#/teacher' }, icon('print', 18), el('span', {}, t('cal.teacherBtn'))),
     ),
   );
 
@@ -155,8 +158,8 @@ export function renderCalendarView(): View {
       const key = playing ? 'playing' : 'idle';
       if (playStateKeys.get(id) === key) continue;
       playStateKeys.set(id, key);
-      entry.button.replaceChildren(icon(playing ? 'stop' : 'play', 16), el('span', {}, playing ? '정지' : '재생'));
-      entry.button.setAttribute('aria-label', `${entry.title} ${playing ? '정지' : '재생'}`);
+      entry.button.replaceChildren(icon(playing ? 'stop' : 'play', 16), el('span', {}, playing ? t('my.stop') : t('my.play')));
+      entry.button.setAttribute('aria-label', playing ? t('cal.stopAria', { title: entry.title }) : t('cal.playAria', { title: entry.title }));
     }
   }
 
@@ -207,7 +210,11 @@ export function renderCalendarView(): View {
                 type: 'button',
                 class: 'cal-day-btn',
                 'data-testid': `cal-day-${dateStr}`,
-                'aria-label': `${monthIndex + 1}월 ${cell.day}일 ${WEEKDAYS[d]}요일, 내 우표 ${dayRecords.length}개, ${dayRecords[0].title}`,
+                'aria-label': t('cal.dayAria', {
+                  date: formatDateLong(new Date(year, monthIndex, cell.day), lang),
+                  count: dayRecords.length,
+                  title: dayRecords[0].title,
+                }),
                 'aria-pressed': String(dateStr === selectedDate),
                 onclick: () => {
                   selectedDate = dateStr;
@@ -228,7 +235,7 @@ export function renderCalendarView(): View {
       el(
         'table',
         { class: 'calendar-table' },
-        el('caption', { class: 'sr-only' }, `${formatMonthLabel(year, monthIndex)} 내 우표 달력`),
+        el('caption', { class: 'sr-only' }, t('cal.caption', { month: formatMonthLabel(year, monthIndex, lang) })),
         thead,
         tbody,
       ),
@@ -236,7 +243,7 @@ export function renderCalendarView(): View {
         'p',
         { class: 'cal-legend' },
         el('span', { class: 'cal-legend-dot', 'aria-hidden': 'true' }, '1'),
-        '숫자가 표시된 날짜를 누르면 그날 기록한 소리를 아래에서 다시 들을 수 있어요.',
+        t('cal.legend'),
       ),
     );
   }
@@ -247,7 +254,7 @@ export function renderCalendarView(): View {
     detailWrap.replaceChildren();
 
     if (!store.state.mySoundsLoaded) {
-      detailWrap.appendChild(el('p', { class: 'list-status' }, '내 우표를 불러오는 중이에요…'));
+      detailWrap.appendChild(el('p', { class: 'list-status' }, t('cal.loading')));
       return;
     }
     const records = store.state.mySounds;
@@ -256,8 +263,8 @@ export function renderCalendarView(): View {
         el(
           'div',
           { class: 'cal-empty', 'data-testid': 'cal-empty' },
-          el('p', {}, '아직 기록한 내 우표가 없어요. ‘내 10초 소리 기록’에서 첫 소리를 담아 보세요.'),
-          el('a', { class: 'btn btn-primary', href: '#/my' }, icon('mic', 18), el('span', {}, '내 소리 기록으로 가기')),
+          el('p', {}, t('cal.empty')),
+          el('a', { class: 'btn btn-primary', href: '#/my' }, icon('mic', 18), el('span', {}, t('cal.goRecord'))),
         ),
       );
       return;
@@ -269,28 +276,29 @@ export function renderCalendarView(): View {
         el(
           'p',
           { class: 'cal-detail-hint', 'data-testid': 'cal-month-empty' },
-          `이 달에는 기록한 내 우표가 없어요. 다른 달을 살펴보거나 소리가 있는 날짜를 눌러 보세요.`,
+          t('cal.monthEmpty'),
         ),
       );
       return;
     }
     const dayRecords = grouped[selectedDate] ?? [];
+    const dateLabel = formatDateKeyLabel(selectedDate, lang);
     const section = el(
       'section',
       {
         class: 'cal-detail',
         'data-testid': 'cal-day-detail',
-        'aria-label': `${formatDateKeyLabel(selectedDate)} 내 우표`,
+        'aria-label': t('cal.detailAria', { date: dateLabel }),
       },
       el(
         'div',
         { class: 'cal-detail-head' },
-        el('h2', { 'data-testid': 'cal-detail-date' }, formatDateKeyLabel(selectedDate)),
-        el('span', { class: 'cal-detail-count' }, `${dayRecords.length}개`),
+        el('h2', { 'data-testid': 'cal-detail-date' }, dateLabel),
+        el('span', { class: 'cal-detail-count' }, t('cal.dayCount', { n: dayRecords.length })),
       ),
     );
     if (dayRecords.length === 0) {
-      section.appendChild(el('p', { class: 'cal-detail-hint' }, '이 날 기록한 소리는 없어요.'));
+      section.appendChild(el('p', { class: 'cal-detail-hint' }, t('cal.dayEmpty')));
       detailWrap.appendChild(section);
       return;
     }
@@ -304,19 +312,19 @@ export function renderCalendarView(): View {
           type: 'button',
           class: 'btn btn-secondary btn-small',
           'data-testid': 'cal-play',
-          'aria-label': `${record.title} 재생`,
+          'aria-label': t('cal.playAria', { title: record.title }),
           onclick: () => {
             void toggleClip(url);
           },
         },
         icon('play', 16),
-        el('span', {}, '재생'),
+        el('span', {}, t('my.play')),
       );
       playButtons.set(record.id, { button: playButton, title: record.title });
       const metaParts = [
-        record.tags.map((tag) => `#${tag}`).join(' '),
-        record.placeNote ? `장소 메모: ${record.placeNote}` : '',
-        `길이 ${formatDuration(record.durationSec)}`,
+        record.tags.map((tag) => `#${mySoundTagLabel(tag, lang)}`).join(' '),
+        record.placeNote ? t('cal.placeMemo', { note: record.placeNote }) : '',
+        t('cal.length', { dur: formatDuration(record.durationSec) }),
       ].filter(Boolean);
       list.appendChild(
         el(
@@ -339,9 +347,9 @@ export function renderCalendarView(): View {
 
   function paintAll(): void {
     if (!mounted) return;
-    monthLabel.textContent = formatMonthLabel(year, monthIndex);
+    monthLabel.textContent = formatMonthLabel(year, monthIndex, lang);
     const records = store.state.mySounds;
-    totalSpan.textContent = records.length > 0 ? `기록 ${records.length}개` : '기록 없음';
+    totalSpan.textContent = records.length > 0 ? t('cal.totalSome', { n: records.length }) : t('cal.totalNone');
     renderCalendar();
     renderDetail();
     refreshPlaybackUI();

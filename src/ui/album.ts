@@ -2,11 +2,13 @@ import { confirmModal } from '../app/modal';
 import { store } from '../app/store';
 import { showToast } from '../app/toast';
 import type { View } from '../app/view';
-import { getPackById, MAIN_PACK_ID, packDisplayName } from '../data/theme-packs';
+import { getPackById, MAIN_PACK_ID } from '../data/theme-packs';
 import { getRegion, REGIONS } from '../domain/regions';
 import type { RegionId, SoundStamp, StampPack } from '../domain/types';
+import { getLanguage, t } from '../i18n';
+import { packShortName, regionName, regionPatternName, stampLocation, stampText } from '../i18n/content';
 import { el, icon } from './dom';
-import { openStampDetailModal } from './modals';
+import { openStampDetailModal } from './stamp-detail-modal';
 import { createOfflinePackPanel, type OfflinePackPanelController } from './offline-pack';
 import { createRegionMap } from './region-map';
 import { regionSwatch } from './region-ui';
@@ -15,6 +17,8 @@ type Filter = RegionId | 'all';
 
 function buildStampSlot(stamp: SoundStamp, collected: boolean): HTMLElement {
   const region = getRegion(stamp.region);
+  const lang = getLanguage();
+  const name = regionName(region.id, lang);
   if (!collected) {
     return el(
       'button',
@@ -24,11 +28,11 @@ function buildStampSlot(stamp: SoundStamp, collected: boolean): HTMLElement {
         disabled: true,
         'data-testid': `stamp-locked-${stamp.id}`,
         dataset: { region: region.id },
-        'aria-label': `${region.label} 권역, 아직 모으지 않은 우표`,
+        'aria-label': t('album.lockedAria', { region: name }),
       },
       el('span', { class: 'stamp-locked-art', 'aria-hidden': 'true' }, '?'),
-      el('span', { class: 'stamp-locked-text' }, '아직 모으지 않은 우표'),
-      el('span', { class: 'stamp-locked-region' }, `${region.label} · ${region.patternLabel}`),
+      el('span', { class: 'stamp-locked-text' }, t('album.lockedText')),
+      el('span', { class: 'stamp-locked-region' }, `${name} · ${regionPatternName(region.id, lang)}`),
     );
   }
   return el(
@@ -38,30 +42,32 @@ function buildStampSlot(stamp: SoundStamp, collected: boolean): HTMLElement {
       class: 'stamp-slot is-collected',
       'data-testid': `stamp-${stamp.id}`,
       dataset: { region: region.id },
-      'aria-label': `${region.label} 권역 우표, ${stamp.title}. 모은 우표. 눌러서 자세히 보기`,
+      'aria-label': t('album.stampAria', { region: name, title: stampText(stamp, 'title', lang) }),
       onclick: () => openStampDetailModal(stamp),
     },
     el(
       'span',
       { class: `stamp-head pattern-${region.pattern}` },
-      el('span', { class: 'stamp-region-badge' }, region.label),
-      el('span', { class: 'stamp-mark', 'aria-hidden': 'true' }, '10초'),
+      el('span', { class: 'stamp-region-badge' }, name),
+      el('span', { class: 'stamp-mark', 'aria-hidden': 'true' }, t('album.mark')),
     ),
-    el('span', { class: 'stamp-title' }, stamp.title),
-    el('span', { class: 'stamp-loc' }, `${stamp.country} · ${stamp.city}`),
+    el('span', { class: 'stamp-title' }, stampText(stamp, 'title', lang)),
+    el('span', { class: 'stamp-loc' }, stampLocation(stamp, lang)),
     el(
       'span',
       { class: 'stamp-foot' },
       icon('check', 15),
-      el('span', {}, '모은 우표'),
+      el('span', {}, t('album.collectedFoot')),
     ),
   );
 }
 
 export function renderAlbumView(params: URLSearchParams = new URLSearchParams()): View {
+  const lang = getLanguage();
   const pack: StampPack = getPackById(params.get('pack'));
   const isMain = pack.packId === MAIN_PACK_ID;
   const maxCount = pack.stamps.length;
+  const shortPack = packShortName(pack, lang);
   const packRegions = REGIONS.filter((region) => pack.stamps.some((stamp) => stamp.region === region.id));
 
   const root = el('div', { class: 'view view-album' });
@@ -75,12 +81,12 @@ export function renderAlbumView(params: URLSearchParams = new URLSearchParams())
   const topbar = el(
     'header',
     { class: 'topbar' },
-    el('a', { class: 'topbar-back', href: '#/home' }, icon('back', 20), el('span', {}, '홈')),
+    el('a', { class: 'topbar-back', href: '#/home' }, icon('back', 20), el('span', {}, t('nav.home'))),
     el(
       'div',
       { class: 'topbar-title-wrap' },
-      el('h1', { class: 'topbar-title' }, isMain ? '우표첩' : pack.title),
-      isMain ? null : el('span', { class: 'topbar-note topbar-subnote' }, '테마 소리 팩 우표첩'),
+      el('h1', { class: 'topbar-title' }, isMain ? t('album.title') : shortPack),
+      isMain ? null : el('span', { class: 'topbar-note topbar-subnote' }, t('album.themeSubnote')),
     ),
     progressSpan,
   );
@@ -90,11 +96,11 @@ export function renderAlbumView(params: URLSearchParams = new URLSearchParams())
   const summaryText = el('p', { class: 'album-summary-text' });
   const summary = el(
     'section',
-    { class: 'album-summary', 'aria-label': '우표첩 요약' },
+    { class: 'album-summary', 'aria-label': t('album.summaryAria') },
     el(
       'div',
       { class: 'album-summary-copy' },
-      el('p', { class: 'eyebrow' }, isMain ? '해설을 본 우표가 한 장씩 붙어요' : `${packDisplayName(pack)} · 해설을 본 우표가 한 장씩 붙어요`),
+      el('p', { class: 'eyebrow' }, isMain ? t('album.eyebrowMain') : t('album.eyebrowTheme', { pack: shortPack })),
       summaryBig,
       summaryText,
     ),
@@ -105,7 +111,7 @@ export function renderAlbumView(params: URLSearchParams = new URLSearchParams())
   const filtersWrap = el('div', {
     class: 'filter-chips',
     role: 'group',
-    'aria-label': '권역 필터',
+    'aria-label': t('album.filtersAria'),
     'data-testid': 'album-filters',
   });
   interface FilterButton {
@@ -136,9 +142,9 @@ export function renderAlbumView(params: URLSearchParams = new URLSearchParams())
     filterButtons.push({ id, button, count });
     filtersWrap.appendChild(button);
   };
-  addFilterButton('all', '전체', null);
+  addFilterButton('all', t('album.filterAll'), null);
   for (const region of packRegions) {
-    addFilterButton(region.id, region.label, regionSwatch(region.id));
+    addFilterButton(region.id, regionName(region.id, lang), regionSwatch(region.id));
   }
 
   // ── 우표 그리드 ─────────────────────────────────────────
@@ -153,7 +159,7 @@ export function renderAlbumView(params: URLSearchParams = new URLSearchParams())
     'a',
     { class: 'btn btn-secondary', href: '#/my', 'data-testid': 'album-go-my' },
     icon('headphones', 20),
-    el('span', {}, '내 우표 보기 '),
+    el('span', {}, t('album.mySounds')),
     myCountSpan,
   );
   const offlinePanel: OfflinePackPanelController | null = isMain
@@ -168,24 +174,16 @@ export function renderAlbumView(params: URLSearchParams = new URLSearchParams())
       onclick: () => void handleReset(),
     },
     icon('trash', 18),
-    el('span', {}, '우표첩 초기화'),
+    el('span', {}, t('album.reset')),
   );
   const actions = el(
     'section',
-    { class: 'album-actions', 'aria-label': '우표첩 관리와 오프라인 저장' },
+    { class: 'album-actions', 'aria-label': t('album.actionsAria') },
     el('div', { class: 'album-actions-row' }, myLink, resetButton),
     offlinePanel ? offlinePanel.element : null,
     isMain
-      ? el(
-          'p',
-          { class: 'album-reset-note' },
-          '‘우표첩 초기화’는 기본 팩에서 모은 우표만 지워요. 테마 팩 우표첩·내 우표(녹음)·설정은 그대로 남아요.',
-        )
-      : el(
-          'p',
-          { class: 'album-reset-note', 'data-testid': 'theme-offline-note' },
-          '이 테마 팩의 소리는 한 번 들으면 이 기기에 자동으로 저장돼요. 기본 팩 30개는 설정에서 ‘오프라인 소리 팩 저장’으로 한 번에 받을 수 있어요.',
-        ),
+      ? el('p', { class: 'album-reset-note' }, t('album.resetNoteMain'))
+      : el('p', { class: 'album-reset-note', 'data-testid': 'theme-offline-note' }, t('album.resetNoteTheme')),
   );
 
   container.append(topbar, summary, filtersWrap, gridWrap, actions);
@@ -196,12 +194,12 @@ export function renderAlbumView(params: URLSearchParams = new URLSearchParams())
     summaryBig.textContent = `${total} / ${maxCount}`;
     if (total === 0) {
       summaryText.textContent = isMain
-        ? '아직 모은 우표가 없어요. 세계 소리 여행에서 첫 우표를 붙여 보세요.'
-        : `아직 모은 우표가 없어요. ${pack.title} 여행을 시작해 첫 우표를 붙여 보세요.`;
+        ? t('album.summaryEmptyMain')
+        : t('album.summaryEmptyTheme', { pack: shortPack });
     } else if (total >= maxCount) {
-      summaryText.textContent = `${maxCount}칸을 모두 채웠어요! 모은 우표를 눌러 언제든 다시 들을 수 있어요.`;
+      summaryText.textContent = t('album.summaryAll', { max: maxCount });
     } else {
-      summaryText.textContent = `우표 ${total}개를 모았어요. 남은 ${maxCount - total}칸도 하나씩 채워 보세요.`;
+      summaryText.textContent = t('album.summarySome', { total, left: maxCount - total });
     }
   }
 
@@ -228,6 +226,7 @@ export function renderAlbumView(params: URLSearchParams = new URLSearchParams())
     for (const region of regions) {
       const inRegion = pack.stamps.filter((stamp) => stamp.region === region.id);
       const counts = progress[region.id];
+      const name = regionName(region.id, lang);
       const grid = el('div', { class: 'stamp-grid' });
       for (const stamp of inRegion) {
         grid.appendChild(buildStampSlot(stamp, store.hasCollectedInPack(pack.packId, stamp.id)));
@@ -247,13 +246,13 @@ export function renderAlbumView(params: URLSearchParams = new URLSearchParams())
               'h2',
               { class: 'album-region-title', id: `album-region-heading-${region.id}` },
               regionSwatch(region.id),
-              el('span', {}, region.label),
+              el('span', {}, name),
             ),
             el(
               'span',
               { class: 'album-region-count' },
               `${counts.collected} / ${counts.total}`,
-              el('span', { class: 'album-region-pattern' }, ` · ${region.patternLabel}`),
+              el('span', { class: 'album-region-pattern' }, ` · ${regionPatternName(region.id, lang)}`),
             ),
           ),
           grid,
@@ -272,23 +271,21 @@ export function renderAlbumView(params: URLSearchParams = new URLSearchParams())
   async function handleReset(): Promise<void> {
     const total = store.totalCollectedInPack(pack);
     if (total === 0) {
-      showToast('초기화할 우표가 없어요.');
+      showToast(t('album.toastNothing'));
       return;
     }
     const confirmed = await confirmModal({
-      title: isMain ? '우표첩을 초기화할까요?' : `${pack.title} 우표를 초기화할까요?`,
-      body: isMain
-        ? `모은 우표 ${total}개를 모두 지울까요? 내 우표(녹음)와 설정은 그대로 남아요. 이 작업은 되돌릴 수 없어요.`
-        : `이 테마 팩에서 모은 우표 ${total}개를 모두 지울까요? 다른 우표첩과 내 우표(녹음), 설정은 그대로 남아요. 이 작업은 되돌릴 수 없어요.`,
-      confirmLabel: isMain ? '우표첩 비우기' : '테마 우표 비우기',
-      cancelLabel: '취소',
+      title: isMain ? t('album.resetTitleMain') : t('album.resetTitleTheme', { pack: shortPack }),
+      body: isMain ? t('album.resetBodyMain', { total }) : t('album.resetBodyTheme', { total }),
+      confirmLabel: isMain ? t('album.resetConfirmMain') : t('album.resetConfirmTheme'),
+      cancelLabel: t('common.cancel'),
       danger: true,
       testId: 'album-reset',
     });
     if (!confirmed) return;
     store.clearPackCollection(pack.packId);
     paintAll();
-    showToast('우표첩을 비웠어요. 내 우표와 설정은 그대로예요.', 'success');
+    showToast(t('album.toastCleared'), 'success');
   }
 
   paintAll();

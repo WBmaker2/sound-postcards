@@ -18,12 +18,8 @@ import { store } from '../app/store';
 import { showToast } from '../app/toast';
 import type { View } from '../app/view';
 import {
-  IDB_UNAVAILABLE_MESSAGE,
-  MIC_UNAVAILABLE_MESSAGE,
   MY_SOUND_LIMITS,
   MY_SOUND_TAGS,
-  PRIVACY_GUIDE,
-  QUOTA_MESSAGE,
   buildMySoundMeta,
   clampDurationSec,
   formatDuration,
@@ -40,6 +36,8 @@ import {
 } from '../domain/my-sounds';
 import type { MySoundRecord } from '../domain/types';
 import { exportMySoundCard, exportSchoolPoster } from '../export/card';
+import { getLanguage, t } from '../i18n';
+import { formatShortDate, mySoundTagLabel } from '../i18n/content';
 import { el, icon } from './dom';
 
 type Phase = 'idle' | 'requesting' | 'recording' | 'processing' | 'draft';
@@ -75,11 +73,6 @@ function makeId(): string {
   return `my-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function formatCreatedAt(timestamp: number): string {
-  const date = new Date(timestamp);
-  return `${date.getFullYear()}. ${date.getMonth() + 1}. ${date.getDate()}.`;
-}
-
 function clockText(seconds: number): string {
   const total = Math.max(0, Math.ceil(seconds - 0.0001));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
@@ -104,6 +97,7 @@ function createDraftForm(
   initial: MySoundDraft,
   onChange?: (valid: boolean) => void,
 ): DraftFormController {
+  const lang = getLanguage();
   const selected = new Set<string>();
 
   const titleInput = el('input', {
@@ -112,7 +106,7 @@ function createDraftForm(
     class: 'text-input',
     maxlength: String(MY_SOUND_LIMITS.title),
     autocomplete: 'off',
-    placeholder: '예: 비 오는 창가',
+    placeholder: t('my.titlePh'),
     'aria-describedby': `${prefix}-title-count ${prefix}-title-error`,
     'data-testid': `${prefix}-title-input`,
   });
@@ -124,7 +118,7 @@ function createDraftForm(
     class: 'text-input text-area',
     rows: '2',
     maxlength: String(MY_SOUND_LIMITS.description),
-    placeholder: '예: 빗방울이 창틀에 떨어지는 소리 (선택)',
+    placeholder: t('my.descPh'),
     'aria-describedby': `${prefix}-description-count ${prefix}-description-error`,
     'data-testid': `${prefix}-description-input`,
   });
@@ -150,7 +144,7 @@ function createDraftForm(
         'data-testid': `${prefix}-tag-${tag}`,
         onclick: () => toggleTag(tag),
       },
-      tag,
+      mySoundTagLabel(tag, lang),
     );
     tagButtons.push(button);
     tagGroup.appendChild(button);
@@ -163,7 +157,7 @@ function createDraftForm(
     class: 'text-input',
     maxlength: String(MY_SOUND_LIMITS.placeNote),
     autocomplete: 'off',
-    placeholder: '예: 우리 동네 공원 (선택)',
+    placeholder: t('my.placePh'),
     'aria-describedby': `${prefix}-place-count ${prefix}-place-hint ${prefix}-place-error`,
     'data-testid': `${prefix}-place-input`,
   });
@@ -206,7 +200,7 @@ function createDraftForm(
   }
 
   function isValidNow(): boolean {
-    return validateMySoundDraft(getDraft()).ok;
+    return validateMySoundDraft(getDraft(), getLanguage()).ok;
   }
 
   function clearFieldError(field: MySoundFieldName): void {
@@ -305,7 +299,7 @@ function createDraftForm(
       el(
         'div',
         { class: 'form-label-row' },
-        el('label', { for: `${prefix}-title` }, '제목 ', el('span', { class: 'required-mark' }, '필수')),
+        el('label', { for: `${prefix}-title` }, `${t('my.titleLabel')} `, el('span', { class: 'required-mark' }, t('my.required'))),
         titleCount,
       ),
       titleInput,
@@ -314,7 +308,12 @@ function createDraftForm(
     el(
       'div',
       { class: 'form-row' },
-      el('div', { class: 'form-label-row' }, el('label', { for: `${prefix}-description` }, '설명 ', el('span', { class: 'optional-mark' }, '선택')), descCount),
+      el(
+        'div',
+        { class: 'form-label-row' },
+        el('label', { for: `${prefix}-description` }, `${t('my.descLabel')} `, el('span', { class: 'optional-mark' }, t('my.optional'))),
+        descCount,
+      ),
       descInput,
       descError,
     ),
@@ -324,7 +323,7 @@ function createDraftForm(
       el(
         'div',
         { class: 'form-label-row' },
-        el('span', { class: 'form-label', id: `${prefix}-tags-label-text` }, '태그 ', el('span', { class: 'required-mark' }, '1~3개')),
+        el('span', { class: 'form-label', id: `${prefix}-tags-label-text` }, `${t('my.tagsLabel')} `, el('span', { class: 'required-mark' }, t('my.tagsRange'))),
         tagCount,
       ),
       tagGroup,
@@ -333,9 +332,14 @@ function createDraftForm(
     el(
       'div',
       { class: 'form-row' },
-      el('div', { class: 'form-label-row' }, el('label', { for: `${prefix}-place` }, '장소 메모 ', el('span', { class: 'optional-mark' }, '선택')), placeCount),
+      el(
+        'div',
+        { class: 'form-label-row' },
+        el('label', { for: `${prefix}-place` }, `${t('my.placeLabel')} `, el('span', { class: 'optional-mark' }, t('my.optional'))),
+        placeCount,
+      ),
       placeInput,
-      el('p', { class: 'field-hint', id: `${prefix}-place-hint` }, '‘우리 동네 공원’처럼 넓은 표현만 적어 주세요. 집 주소나 이름은 적지 마세요.'),
+      el('p', { class: 'field-hint', id: `${prefix}-place-hint` }, t('my.placeHint')),
       placeError,
     ),
   );
@@ -365,9 +369,9 @@ export function renderMySoundsView(): View {
   const topbar = el(
     'header',
     { class: 'topbar' },
-    el('a', { class: 'topbar-back', href: '#/home' }, icon('back', 20), el('span', {}, '홈')),
-    el('div', { class: 'topbar-title-wrap' }, el('h1', { class: 'topbar-title' }, '내 10초 소리 기록')),
-    el('span', { class: 'topbar-note' }, '기기 전용'),
+    el('a', { class: 'topbar-back', href: '#/home' }, icon('back', 20), el('span', {}, t('nav.home'))),
+    el('div', { class: 'topbar-title-wrap' }, el('h1', { class: 'topbar-title' }, t('my.title'))),
+    el('span', { class: 'topbar-note' }, t('my.topNote')),
   );
   container.appendChild(topbar);
 
@@ -380,13 +384,13 @@ export function renderMySoundsView(): View {
       'a',
       { class: 'btn btn-secondary btn-small', href: '#/calendar', 'data-testid': 'my-calendar-link' },
       icon('calendar', 18),
-      el('span', {}, '내 우표 달력 보기'),
+      el('span', {}, t('my.calendarLink')),
     ),
     el(
       'a',
       { class: 'btn btn-ghost btn-small', href: '#/teacher', 'data-testid': 'my-teacher-link' },
       icon('print', 18),
-      el('span', {}, '교사용 수업 카드'),
+      el('span', {}, t('my.teacherLink')),
     ),
   );
 
@@ -402,9 +406,9 @@ export function renderMySoundsView(): View {
   const recorderCard = el(
     'section',
     { class: 'my-card recorder-card', 'aria-labelledby': 'rec-heading' },
-    el('div', { class: 'card-head' }, el('h2', { id: 'rec-heading' }, '10초 소리 녹음'), el('span', { class: 'card-tag' }, '최대 10초')),
-    el('p', { class: 'card-desc' }, '주변의 소리를 최대 10초 동안 녹음해요. 마이크는 ‘녹음 시작’을 누를 때만 켜지고, 10초가 되면 저절로 멈춰요.'),
-    el('p', { class: 'card-desc card-desc-small' }, '처음에는 ‘1초 이상’ 녹음해야 저장할 수 있고, 다시 녹음은 모두 3번까지 할 수 있어요.'),
+    el('div', { class: 'card-head' }, el('h2', { id: 'rec-heading' }, t('my.recHeading')), el('span', { class: 'card-tag' }, t('my.recTag'))),
+    el('p', { class: 'card-desc' }, t('my.recDesc1')),
+    el('p', { class: 'card-desc card-desc-small' }, t('my.recDesc2')),
     recorderSlot,
     recordLive,
   );
@@ -416,7 +420,7 @@ export function renderMySoundsView(): View {
     formError.textContent = '';
   });
   const formError = el('p', { class: 'form-error', role: 'alert', 'data-testid': 'form-error', hidden: true });
-  const saveLabel = el('span', {}, '내 우표로 저장');
+  const saveLabel = el('span', {}, t('my.save'));
   const saveButton = el(
     'button',
     {
@@ -432,7 +436,7 @@ export function renderMySoundsView(): View {
   const formCard = el(
     'section',
     { class: 'my-card form-card', 'aria-labelledby': 'form-heading', hidden: true },
-    el('div', { class: 'card-head' }, el('h2', { id: 'form-heading' }, '우표 꾸미기'), el('span', { class: 'card-tag' }, '제목 필수 · 태그 1~3개')),
+    el('div', { class: 'card-head' }, el('h2', { id: 'form-heading' }, t('my.formHeading')), el('span', { class: 'card-tag' }, t('my.formTag'))),
     draftForm.element,
     idbNoticeForm,
     formError,
@@ -449,11 +453,11 @@ export function renderMySoundsView(): View {
       'data-testid': 'clear-all-my-sounds',
       onclick: () => void handleClearAll(),
     },
-    '전체 삭제',
+    t('my.clearAll'),
   );
   const listStatus = el('p', { class: 'list-status', 'data-testid': 'my-list-status' });
   const listRoot = el('ul', { class: 'my-list', 'data-testid': 'my-sound-list' });
-  const listHeading = el('h2', { id: 'list-heading', tabindex: '-1' }, '내 우표');
+  const listHeading = el('h2', { id: 'list-heading', tabindex: '-1' }, t('my.listHeading'));
   const posterButton = el(
     'button',
     {
@@ -463,13 +467,13 @@ export function renderMySoundsView(): View {
       onclick: () => void handlePoster(),
     },
     icon('print', 18),
-    el('span', {}, '학교 소리 포스터 만들기 (최근 5개)'),
+    el('span', {}, t('my.posterBtn')),
   );
   const posterWrap = el(
     'div',
     { class: 'my-poster-row', hidden: true },
     posterButton,
-    el('p', { class: 'my-poster-note' }, '최근 내 우표 5개를 A4 가로 비율(1600×1200) PNG 포스터로 저장해요. 파일은 이 기기에만 저장돼요.'),
+    el('p', { class: 'my-poster-note' }, t('my.posterNote')),
   );
   const listCard = el(
     'section',
@@ -483,15 +487,15 @@ export function renderMySoundsView(): View {
   content.append(
     el(
       'section',
-      { class: 'privacy-banner', 'aria-label': '개인정보 안내' },
+      { class: 'privacy-banner', 'aria-label': t('my.privacyStrong') },
       el(
         'p',
         { class: 'privacy-lock', 'data-testid': 'my-privacy-note' },
         icon('lock', 18),
-        el('strong', {}, '이 기기에만 저장돼요 · 서버로 보내지 않아요'),
+        el('strong', {}, t('my.privacyStrong')),
       ),
-      el('p', { class: 'privacy-guide' }, PRIVACY_GUIDE),
-      el('p', { class: 'privacy-guide privacy-guide-sub' }, '학교나 친구와 함께 쓰는 기기라면 사용한 뒤 내 우표를 지워 주세요.'),
+      el('p', { class: 'privacy-guide' }, t('my.privacyGuide')),
+      el('p', { class: 'privacy-guide privacy-guide-sub' }, t('my.privacyGuideSub')),
     ),
     quickLinks,
     recorderCard,
@@ -554,23 +558,26 @@ export function renderMySoundsView(): View {
         previewStateKey = stateKey;
         previewButton.replaceChildren(
           icon(active ? 'stop' : 'play', 18),
-          el('span', {}, snap.status === 'loading' && mine ? '불러오는 중…' : active ? '정지' : '미리 듣기'),
+          el('span', {}, snap.status === 'loading' && mine ? t('my.previewLoading') : active ? t('my.stop') : t('my.preview')),
         );
-        previewButton.setAttribute('aria-label', active ? '미리 듣기 정지' : '녹음한 소리 미리 듣기');
+        previewButton.setAttribute('aria-label', active ? t('my.previewStopAria') : t('my.previewAria'));
         previewButton.disabled = mine && snap.status === 'loading';
       }
       if (previewTime) {
         if (active) {
           const left = Math.max(0, draft.durationSec - (mine ? snap.currentTime : 0));
-          previewTime.textContent = `재생 중 · 남은 시간 ${clockText(left)}`;
+          previewTime.textContent = t('my.previewPlaying', { clock: clockText(left) });
         } else {
-          previewTime.textContent = `길이 ${formatDuration(draft.durationSec)} · ${Math.max(1, Math.round(draft.sizeBytes / 1024))}KB`;
+          previewTime.textContent = t('my.previewLength', {
+            dur: formatDuration(draft.durationSec),
+            kb: Math.max(1, Math.round(draft.sizeBytes / 1024)),
+          });
         }
       }
       if (previewError) {
         if (mine && snap.status === 'error' && snap.errorMessage) {
           previewError.hidden = false;
-          previewError.textContent = snap.errorMessage;
+          previewError.textContent = snap.errorKind === 'offline' ? t('audio.offline') : t('audio.loadError');
         } else {
           previewError.hidden = true;
         }
@@ -582,8 +589,8 @@ export function renderMySoundsView(): View {
       const key = playing ? 'playing' : 'idle';
       if (playStateKeys.get(id) === key) continue;
       playStateKeys.set(id, key);
-      entry.button.replaceChildren(icon(playing ? 'stop' : 'play', 16), el('span', {}, playing ? '정지' : '재생'));
-      entry.button.setAttribute('aria-label', `${entry.title} ${playing ? '정지' : '재생'}`);
+      entry.button.replaceChildren(icon(playing ? 'stop' : 'play', 16), el('span', {}, playing ? t('my.stop') : t('my.play')));
+      entry.button.setAttribute('aria-label', playing ? t('my.stopAria', { title: entry.title }) : t('my.playAria', { title: entry.title }));
     }
   }
 
@@ -605,7 +612,7 @@ export function renderMySoundsView(): View {
           'div',
           { class: 'rec-status-block', 'data-testid': phase === 'requesting' ? 'rec-requesting' : 'rec-processing', role: 'status' },
           el('span', { class: 'rec-spinner', 'aria-hidden': 'true' }),
-          el('p', { class: 'rec-status-text' }, phase === 'requesting' ? '마이크 권한을 확인하고 있어요…' : '녹음을 마무리하는 중이에요…'),
+          el('p', { class: 'rec-status-text' }, phase === 'requesting' ? t('my.recRequesting') : t('my.recProcessing')),
         ),
       );
       return;
@@ -613,7 +620,7 @@ export function renderMySoundsView(): View {
 
     if (phase === 'recording') {
       const timeEl = el('span', { class: 'rec-time', 'data-testid': 'record-time' }, '0:00 / 0:10');
-      const remainEl = el('span', { class: 'rec-remain', 'data-testid': 'record-remain' }, '남은 시간 10초');
+      const remainEl = el('span', { class: 'rec-remain', 'data-testid': 'record-remain' }, t('my.recRemaining', { n: 10 }));
       const barsWrap = el('div', { class: 'level-meter', 'aria-hidden': 'true' });
       const bars: HTMLElement[] = [];
       for (let i = 0; i < LEVEL_PATTERN.length; i++) {
@@ -627,7 +634,7 @@ export function renderMySoundsView(): View {
         'button',
         { type: 'button', class: 'btn btn-danger btn-lg', 'data-testid': 'record-stop', onclick: () => void stopRecording() },
         icon('stop', 20),
-        el('span', {}, '정지'),
+        el('span', {}, t('my.stop')),
       );
       recorderSlot.appendChild(
         el(
@@ -636,7 +643,7 @@ export function renderMySoundsView(): View {
           el(
             'div',
             { class: 'rec-live-head' },
-            el('span', { class: 'rec-pill' }, el('span', { class: 'rec-dot rec-dot-live', 'aria-hidden': 'true' }), el('span', {}, '녹음 중')),
+            el('span', { class: 'rec-pill' }, el('span', { class: 'rec-dot rec-dot-live', 'aria-hidden': 'true' }), el('span', {}, t('my.recording'))),
             timeEl,
             remainEl,
           ),
@@ -646,7 +653,7 @@ export function renderMySoundsView(): View {
             'div',
             { class: 'rec-controls' },
             stopButton,
-            el('p', { class: 'rec-tip' }, '10초가 되면 저절로 멈춰요. 지금 멈추려면 ‘정지’를 눌러 주세요.'),
+            el('p', { class: 'rec-tip' }, t('my.recTip')),
           ),
         ),
       );
@@ -671,7 +678,7 @@ export function renderMySoundsView(): View {
           },
         },
         icon('play', 18),
-        el('span', {}, '미리 듣기'),
+        el('span', {}, t('my.preview')),
       );
       previewTime = el('span', { class: 'preview-time', 'data-testid': 'preview-time' });
       previewError = el('p', { class: 'preview-error', role: 'alert', hidden: true });
@@ -686,7 +693,7 @@ export function renderMySoundsView(): View {
           onclick: () => void startNewRecording(true),
         },
         icon('mic', 18),
-        el('span', {}, `다시 녹음 (${remaining}회 남음)`),
+        el('span', {}, t('my.recAgain', { n: remaining })),
       );
       const newStartButton = el(
         'button',
@@ -696,7 +703,7 @@ export function renderMySoundsView(): View {
           'data-testid': 'new-start-button',
           onclick: () => handleNewStart(),
         },
-        '새로 시작',
+        t('my.newStart'),
       );
       recorderSlot.appendChild(
         el(
@@ -708,7 +715,7 @@ export function renderMySoundsView(): View {
             ? el(
                 'p',
                 { class: 'rec-limit-note', 'data-testid': 'attempt-limit-note' },
-                '녹음은 3번까지 할 수 있어요. 이대로 저장하거나 ‘새로 시작’을 눌러 주세요.',
+                t('my.attemptLimitNote'),
               )
             : null,
           el('div', { class: 'draft-actions' }, reRecordButton, newStartButton),
@@ -731,13 +738,13 @@ export function renderMySoundsView(): View {
             el(
               'button',
               { type: 'button', class: 'btn btn-primary btn-lg', disabled: true, 'data-testid': 'record-start' },
-              el('span', {}, '녹음 시작 (사용할 수 없음)'),
+              el('span', {}, t('my.recUnavailable')),
             ),
             el(
               'a',
               { class: 'btn btn-secondary', href: '#/home', 'data-testid': 'rec-go-home' },
               icon('headphones', 18),
-              el('span', {}, '내장 우표 들으러 가기'),
+              el('span', {}, t('my.recGoHome')),
             ),
           ),
         );
@@ -751,18 +758,18 @@ export function renderMySoundsView(): View {
               el(
                 'button',
                 { type: 'button', class: 'btn btn-primary btn-lg', disabled: true, 'data-testid': 'record-start' },
-                el('span', {}, '녹음 횟수를 다 썼어요 (3 / 3)'),
+                el('span', {}, t('my.attemptsExhausted')),
               ),
               el(
                 'button',
                 { type: 'button', class: 'btn btn-secondary', 'data-testid': 'new-start-button', onclick: () => handleNewStart() },
-                '새로 시작',
+                t('my.newStart'),
               ),
-              el('p', { class: 'rec-note' }, '‘새로 시작’을 누르면 녹음을 처음부터 다시 할 수 있어요.'),
+              el('p', { class: 'rec-note' }, t('my.attemptsResetNote')),
             ),
           );
         } else {
-          const startLabel = attemptsUsed > 0 ? `다시 녹음 (${remaining}회 남음)` : '녹음 시작 (최대 10초)';
+          const startLabel = attemptsUsed > 0 ? t('my.recAgain', { n: remaining }) : t('my.recStart');
           recorderSlot.appendChild(
             el(
               'div',
@@ -778,11 +785,7 @@ export function renderMySoundsView(): View {
                 el('span', { class: 'rec-dot', 'aria-hidden': 'true' }),
                 el('span', {}, startLabel),
               ),
-              el(
-                'p',
-                { class: 'rec-note' },
-                '마이크 권한은 이 버튼을 누를 때만 요청해요. 조용한 곳에서 사람을 특정할 수 없는 소리를 담아 보세요.',
-              ),
+              el('p', { class: 'rec-note' }, t('my.recNote')),
             ),
           );
         }
@@ -798,9 +801,9 @@ export function renderMySoundsView(): View {
     formCard.hidden = draft === null;
     const idbOk = store.state.idbAvailable;
     idbNoticeForm.hidden = idbOk;
-    idbNoticeForm.textContent = idbOk ? '' : IDB_UNAVAILABLE_MESSAGE;
+    idbNoticeForm.textContent = idbOk ? '' : t('my.idbUnavailable');
     saveButton.disabled = saving || !idbOk || draft === null;
-    saveLabel.textContent = saving ? '저장하는 중…' : '내 우표로 저장';
+    saveLabel.textContent = saving ? t('my.saving') : t('my.save');
     const valid = draftForm.isValidNow();
     saveButton.classList.toggle('btn-pulse', valid && hasDraft && !saving && idbOk);
   }
@@ -810,12 +813,12 @@ export function renderMySoundsView(): View {
     const elapsedSec = Math.floor(elapsedMs / 1000);
     recRefs.timeEl.textContent = `0:${String(Math.min(10, elapsedSec)).padStart(2, '0')} / 0:10`;
     const remainSec = Math.max(0, Math.ceil((10000 - elapsedMs) / 1000));
-    recRefs.remainEl.textContent = `남은 시간 ${remainSec}초`;
+    recRefs.remainEl.textContent = t('my.recRemaining', { n: remainSec });
     recRefs.progressFill.style.width = `${Math.min(100, (elapsedMs / 10000) * 100)}%`;
     for (const threshold of [5, 2]) {
       if (remainSec <= threshold && !announcedThresholds.has(threshold)) {
         announcedThresholds.add(threshold);
-        announce(`녹음 중, ${threshold}초 남았어요.`);
+        announce(threshold === 5 ? t('my.live5') : t('my.live2'));
       }
     }
   }
@@ -841,7 +844,7 @@ export function renderMySoundsView(): View {
     errorMessage = '';
     phase = 'requesting';
     paintRecorder();
-    announce('마이크 권한을 확인하고 있어요.');
+    announce(t('my.liveRequesting'));
     try {
       const session = await startRecording(10, {
         onTick: (ms) => {
@@ -867,15 +870,15 @@ export function renderMySoundsView(): View {
       paintRecorder();
       updateRecordingDisplay(0);
       paintFormVisibility();
-      announce('녹음을 시작했어요. 최대 10초예요.');
+      announce(t('my.liveStarted'));
     } catch (error) {
       if (!mounted || token !== recordingToken) return;
       const code = error instanceof RecorderError ? error.code : 'unknown';
       if (code !== 'unknown') {
         micDisabled = true;
-        errorMessage = MIC_UNAVAILABLE_MESSAGE;
+        errorMessage = t('my.micUnavailable');
       } else {
-        errorMessage = '녹음을 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+        errorMessage = t('my.startError');
       }
       phase = draft ? 'draft' : 'idle';
       paintRecorder();
@@ -897,7 +900,7 @@ export function renderMySoundsView(): View {
     } catch {
       if (!mounted || token !== recordingToken) return;
       phase = draft ? 'draft' : 'idle';
-      errorMessage = '녹음을 마치지 못했어요. 다시 시도해 주세요.';
+      errorMessage = t('my.finishError');
       paintRecorder();
       paintFormVisibility();
       announce(errorMessage);
@@ -932,7 +935,7 @@ export function renderMySoundsView(): View {
     paintFormVisibility();
     draftForm.clearErrors();
     formError.hidden = true;
-    announce(`녹음이 끝났어요. ${formatDuration(durationSec)}짜리 소리예요. 미리 듣고 꾸며서 저장해 보세요.`);
+    announce(t('my.liveDone', { dur: formatDuration(durationSec) }));
   }
 
   function handleNewStart(): void {
@@ -955,7 +958,7 @@ export function renderMySoundsView(): View {
     formError.textContent = '';
     paintRecorder();
     paintFormVisibility();
-    announce('새로 시작할 준비가 됐어요. ‘녹음 시작’을 눌러 주세요.');
+    announce(t('my.liveReady'));
     recorderSlot.querySelector<HTMLButtonElement>('[data-testid="record-start"]')?.focus();
   }
 
@@ -964,11 +967,11 @@ export function renderMySoundsView(): View {
     if (saving || !draft) return;
     if (!store.state.idbAvailable) {
       formError.hidden = false;
-      formError.textContent = IDB_UNAVAILABLE_MESSAGE;
+      formError.textContent = t('my.idbUnavailable');
       return;
     }
     const values = draftForm.getDraft();
-    const validation = validateMySoundDraft(values);
+    const validation = validateMySoundDraft(values, getLanguage());
     if (!validation.ok) {
       draftForm.showErrors(validation.errors);
       draftForm.focusFirstError(validation.errors);
@@ -982,10 +985,10 @@ export function renderMySoundsView(): View {
       const oldest = oldestMySound(store.state.mySounds);
       if (oldest) {
         const ok = await confirmModal({
-          title: '가장 오래된 내 우표를 삭제할까요?',
-          body: `내 우표는 ${MY_SOUND_LIMITS.maxCount}개까지 저장할 수 있어요. 가장 오래된 ‘${oldest.title}’을(를) 지우고 지금 녹음한 소리를 저장할까요?`,
-          confirmLabel: '가장 오래된 우표 지우고 저장',
-          cancelLabel: '취소',
+          title: t('my.evictTitle'),
+          body: t('my.evictBody', { max: MY_SOUND_LIMITS.maxCount, title: oldest.title }),
+          confirmLabel: t('my.evictConfirm'),
+          cancelLabel: t('common.cancel'),
           danger: true,
           testId: 'my-evict',
         });
@@ -1026,16 +1029,14 @@ export function renderMySoundsView(): View {
       paintRecorder();
       paintFormVisibility();
       renderList();
-      showToast('내 우표에 저장했어요. 이 기기에만 남아요.', 'success');
+      showToast(t('my.toastSaved'), 'success');
       listHeading.focus({ preventScroll: true });
       listCard.scrollIntoView({ block: 'nearest' });
     } catch (error) {
       saving = false;
       paintFormVisibility();
       formError.hidden = false;
-      formError.textContent = isQuotaError(error)
-        ? QUOTA_MESSAGE
-        : '내 우표를 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+      formError.textContent = isQuotaError(error) ? t('my.quota') : t('my.saveError');
     }
   }
 
@@ -1047,6 +1048,7 @@ export function renderMySoundsView(): View {
 
   function renderList(): void {
     if (!mounted) return;
+    const currentLang = getLanguage();
     const records = store.state.mySounds;
     listCount.textContent = `${records.length} / ${MY_SOUND_LIMITS.maxCount}`;
     clearAllButton.disabled = records.length === 0 || !store.state.idbAvailable;
@@ -1058,15 +1060,15 @@ export function renderMySoundsView(): View {
 
     if (!store.state.mySoundsLoaded) {
       listStatus.hidden = false;
-      listStatus.textContent = '내 우표를 불러오는 중이에요…';
+      listStatus.textContent = t('my.listLoading');
       return;
     }
     if (!store.state.idbAvailable) {
       listStatus.hidden = false;
-      listStatus.textContent = IDB_UNAVAILABLE_MESSAGE;
+      listStatus.textContent = t('my.idbUnavailable');
     } else if (records.length === 0) {
       listStatus.hidden = false;
-      listStatus.textContent = '아직 저장한 내 우표가 없어요. 위에서 ‘녹음 시작’을 눌러 첫 소리를 담아 보세요.';
+      listStatus.textContent = t('my.listEmpty');
     } else {
       listStatus.hidden = true;
       listStatus.textContent = '';
@@ -1080,20 +1082,20 @@ export function renderMySoundsView(): View {
           type: 'button',
           class: 'btn btn-secondary btn-small',
           'data-testid': 'my-play',
-          'aria-label': `${record.title} 재생`,
+          'aria-label': t('my.playAria', { title: record.title }),
           onclick: () => {
             void toggleClip(url);
           },
         },
         icon('play', 16),
-        el('span', {}, '재생'),
+        el('span', {}, t('my.play')),
       );
       playButtons.set(record.id, { button: playButton, title: record.title });
 
       const metaParts: string[] = [];
-      metaParts.push(record.tags.map((tag) => `#${tag}`).join(' '));
-      if (record.placeNote) metaParts.push(`장소 메모: ${record.placeNote}`);
-      metaParts.push(formatCreatedAt(record.createdAt));
+      metaParts.push(record.tags.map((tag) => `#${mySoundTagLabel(tag, currentLang)}`).join(' '));
+      if (record.placeNote) metaParts.push(t('my.placeMemo', { note: record.placeNote }));
+      metaParts.push(formatShortDate(record.createdAt, currentLang));
 
       const item = el(
         'li',
@@ -1120,11 +1122,11 @@ export function renderMySoundsView(): View {
               type: 'button',
               class: 'btn btn-ghost btn-small',
               'data-testid': 'my-edit',
-              'aria-label': `${record.title} 편집`,
+              'aria-label': t('my.editAria', { title: record.title }),
               onclick: () => openEditModal(record),
             },
             icon('edit', 16),
-            el('span', {}, '편집'),
+            el('span', {}, t('my.edit')),
           ),
           el(
             'button',
@@ -1132,11 +1134,11 @@ export function renderMySoundsView(): View {
               type: 'button',
               class: 'btn btn-ghost btn-small',
               'data-testid': 'my-card',
-              'aria-label': `${record.title} 카드 PNG로 저장`,
+              'aria-label': t('my.cardAria', { title: record.title }),
               onclick: () => void handleExportCard(record),
             },
             icon('card', 16),
-            el('span', {}, '카드 PNG'),
+            el('span', {}, t('my.cardBtn')),
           ),
           el(
             'button',
@@ -1144,11 +1146,11 @@ export function renderMySoundsView(): View {
               type: 'button',
               class: 'btn btn-ghost btn-small btn-danger-text',
               'data-testid': 'my-delete',
-              'aria-label': `${record.title} 삭제`,
+              'aria-label': t('my.deleteAria', { title: record.title }),
               onclick: () => void handleDelete(record),
             },
             icon('trash', 16),
-            el('span', {}, '삭제'),
+            el('span', {}, t('my.delete')),
           ),
         ),
       );
@@ -1159,10 +1161,10 @@ export function renderMySoundsView(): View {
 
   async function handleDelete(record: MySoundRecord): Promise<void> {
     const ok = await confirmModal({
-      title: '내 우표를 삭제할까요?',
-      body: `‘${record.title}’을(를) 이 기기에서 지울까요? 지우면 되돌릴 수 없어요.`,
-      confirmLabel: '삭제',
-      cancelLabel: '취소',
+      title: t('my.deleteTitle'),
+      body: t('my.deleteBody', { title: record.title }),
+      confirmLabel: t('my.deleteConfirm'),
+      cancelLabel: t('common.cancel'),
       danger: true,
       testId: 'my-delete',
     });
@@ -1172,18 +1174,18 @@ export function renderMySoundsView(): View {
       await store.deleteMySound(record.id);
       revokeRecordUrl(record.id);
       renderList();
-      showToast('내 우표를 삭제했어요.');
+      showToast(t('my.toastDeleted'));
     } catch {
-      showToast('내 우표를 삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'error');
+      showToast(t('my.deleteError'), 'error');
     }
   }
 
   async function handleExportCard(record: MySoundRecord): Promise<void> {
     try {
       await exportMySoundCard(record);
-      showToast('내 소리 카드를 PNG로 저장했어요.');
+      showToast(t('my.toastCardSaved'));
     } catch {
-      showToast('카드를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'error');
+      showToast(t('my.toastCardError'), 'error');
     }
   }
 
@@ -1193,9 +1195,9 @@ export function renderMySoundsView(): View {
     posterButton.disabled = true;
     try {
       await exportSchoolPoster(records);
-      showToast(`학교 소리 포스터를 PNG로 저장했어요. (최근 ${Math.min(5, records.length)}개)`);
+      showToast(t('my.toastPosterSaved', { n: Math.min(5, records.length) }));
     } catch {
-      showToast('포스터를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'error');
+      showToast(t('my.toastPosterError'), 'error');
     } finally {
       posterButton.disabled = store.state.mySounds.length === 0;
     }
@@ -1205,10 +1207,10 @@ export function renderMySoundsView(): View {
     const count = store.state.mySounds.length;
     if (count === 0) return;
     const ok = await confirmModal({
-      title: '내 우표를 모두 삭제할까요?',
-      body: `녹음한 내 우표 ${count}개와 메모를 이 기기에서 모두 지울까요? 이 작업은 되돌릴 수 없어요. 우표첩에 모은 세계 우표와 설정은 그대로 남아요.`,
-      confirmLabel: '모두 삭제',
-      cancelLabel: '취소',
+      title: t('my.clearTitle'),
+      body: t('my.clearBody', { count }),
+      confirmLabel: t('my.clearConfirm'),
+      cancelLabel: t('common.cancel'),
       danger: true,
       testId: 'my-clear-all',
     });
@@ -1218,9 +1220,9 @@ export function renderMySoundsView(): View {
       await store.clearMySounds();
       for (const id of Array.from(objectUrls.keys())) revokeRecordUrl(id);
       renderList();
-      showToast('내 우표를 모두 지웠어요. 우표첩과 설정은 그대로예요.', 'success');
+      showToast(t('my.toastClearedAll'), 'success');
     } catch {
-      showToast('내 우표를 지우지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'error');
+      showToast(t('my.clearError'), 'error');
     }
   }
 
@@ -1234,20 +1236,20 @@ export function renderMySoundsView(): View {
     const form = createDraftForm('edit', initial);
     const errorBox = el('p', { class: 'form-error', role: 'alert', 'data-testid': 'edit-error', hidden: true });
     openModal({
-      title: '내 우표 편집',
+      title: t('my.editTitle'),
       body: el('div', { class: 'edit-body' }, form.element, errorBox),
       size: 'md',
       testId: 'edit-modal',
       actions: [
-        { label: '취소', kind: 'secondary', testId: 'edit-cancel' },
+        { label: t('common.cancel'), kind: 'secondary', testId: 'edit-cancel' },
         {
-          label: '저장',
+          label: t('my.editSave'),
           kind: 'primary',
           testId: 'edit-save',
           onClick: (close) => {
             void (async () => {
               const values = form.getDraft();
-              const validation = validateMySoundDraft(values);
+              const validation = validateMySoundDraft(values, getLanguage());
               if (!validation.ok) {
                 form.showErrors(validation.errors);
                 form.focusFirstError(validation.errors);
@@ -1260,10 +1262,10 @@ export function renderMySoundsView(): View {
                 await store.updateMySound(updated);
                 close();
                 renderList();
-                showToast('내 우표를 고쳤어요.', 'success');
+                showToast(t('my.editSaved'), 'success');
               } catch {
                 errorBox.hidden = false;
-                errorBox.textContent = '내 우표를 고치지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+                errorBox.textContent = t('my.editError');
               }
             })();
           },
@@ -1275,7 +1277,7 @@ export function renderMySoundsView(): View {
   // ── 화면 준비 ───────────────────────────────────────────
   if (!isRecordingSupported()) {
     micDisabled = true;
-    errorMessage = MIC_UNAVAILABLE_MESSAGE;
+    errorMessage = t('my.micUnavailable');
   }
   paintRecorder();
   paintFormVisibility();

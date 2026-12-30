@@ -1,5 +1,35 @@
 # Changelog
 
+## v0.3.0 — 2026-12-30
+
+다국어(영어) UI와 우표 해설 번역을 더했습니다.
+
+### 추가
+
+- **언어 설정**: 설정 → 언어에서 한국어 / English 전환(기본 한국어), 기기 저장·복원, 즉시 전체 화면 반영, `html lang`·화면 제목·오프라인 안내·건너뛰기 링크 갱신
+- **우표 영어 번역**: 5개 팩 78개 우표의 제목·힌트·해설·감상 포인트(`src/data/stamp-translations.ts`의 `STAMP_TRANSLATIONS_EN`, 제목은 `Sample · …`), 국가·도시 표기(`PLACE_EN`)
+- **영어 UI 문자열**: `src/i18n/index.ts`의 `ko`/`en` 사전(타입으로 누락 키 검출), `src/i18n/content.ts`의 권역·무늬·장소 유형·라이선스·태그·제작자·수정 내역·팩 이름·날짜·달력 도우미
+- **언어별 긴 콘텐츠**: 교사용 수업 카드·활동지(`src/data/teacher-content.ts`), 도움말(`src/data/help-content.ts`), 업데이트 내역 영어 문구(`src/data/updates.ts`의 `itemsEn`), 라이선스 표·홈 ‘이렇게 놀아요’·내보내기 카드/포스터 PNG 문구
+- **영어 날짜·검증·파형 설명**: 홈 날짜, 달력 월·요일·날짜 라벨, 내 우표 날짜, 내 소리 검증·녹음 길이 안내, 파형 그림 설명이 선택한 언어를 따름
+- **코드 분할**: 홈 외 화면(추리·결과·우표첩·내 소리·달력·교사용 수업 카드·라이선스·설정)을 동적 `import()`로 분리(서비스 워커가 모든 조각을 미리 캐시)
+
+### 변경
+
+- `Settings` 타입과 설정 정규화에 `language: 'ko' | 'en'` 추가(기존 저장값이 없으면 한국어)
+- 내 소리 검증 함수 `validateMySoundDraft(draft, lang?)`, `validateRecordedDuration(duration, lang?)`에 선택 언어 인자 추가(기본 한국어, 기존 상수 유지)
+- `describeWaveform(peaks, lang?)`, 달력 라벨 `formatMonthLabel(year, monthIndex, lang?)`·`formatDateKeyLabel(dateStr, lang?)`에 선택 언어 인자 추가
+
+### 검증
+
+- `validate:stamps` 5개 팩·78개 통과
+- 단위 테스트 127개(9개 파일) 통과 — `tests/unit/i18n.test.ts` 10개 추가
+- E2E 26개 통과 — 영어 전환 전체 흐름, 영어 320px 가로 넘침, 영어 접근성 점검 3개 추가
+- 첫 화면 전송량 gzip 약 80KB(HTML 1.1 + CSS 12.6 + JS 66.3) — 목표 100KB 이하
+
+### 아직 넣지 않음
+
+- 정밀 추리 모드(국가 선택) — 국가별 데이터·검수가 충분할 때 구현합니다.
+
 ## v0.2.0 — 2026-12-30
 
 Phase 5 확장 기능을 더했습니다.

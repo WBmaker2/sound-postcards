@@ -10,6 +10,7 @@ import { describeWaveform, drawWaveform, waveformForStamp } from '../audio/wavef
 import { resolveAudioUrl } from '../app/offline';
 import { isReducedMotion } from '../app/store';
 import type { SoundStamp } from '../domain/types';
+import { getLanguage, t } from '../i18n';
 import { el, icon } from './dom';
 
 export interface ListenCardOptions {
@@ -20,7 +21,7 @@ export interface ListenCardOptions {
   remaining?: number;
   /** limited 모드에서 재생이 실제로 시작된 뒤 남은 횟수를 알려 준다 */
   onPlayStarted?: (remaining: number) => void;
-  /** unlimited 모드 버튼 기본 라벨 */
+  /** unlimited 모드 버튼 기본 라벨 (없으면 언어별 '다시 듣기') */
   idleLabel?: string;
   testIdPrefix?: string;
 }
@@ -54,7 +55,6 @@ export function createListenCard(options: ListenCardOptions): ListenCardControll
   const src = resolveAudioUrl(options.stamp.audioSrc);
   const duration = options.stamp.durationSec;
   const peaks = waveformForStamp(options.stamp.id);
-  const waveformLabel = describeWaveform(peaks);
 
   let lastOwnStatus: PlayerStatus | 'other' = 'other';
   let destroyed = false;
@@ -69,7 +69,7 @@ export function createListenCard(options: ListenCardOptions): ListenCardControll
       type: 'button',
       class: 'btn btn-listen',
       'data-testid': `${prefix}-button`,
-      'aria-label': '소리 듣기',
+      'aria-label': t('listen.listen'),
     },
     iconWrap,
     labelSpan,
@@ -78,7 +78,7 @@ export function createListenCard(options: ListenCardOptions): ListenCardControll
   const canvas = el('canvas', {
     class: 'waveform-canvas',
     role: 'img',
-    'aria-label': waveformLabel,
+    'aria-label': describeWaveform(peaks, getLanguage()),
     'data-testid': `${prefix}-canvas`,
   });
   const progressFill = el('div', { class: 'wave-progress-fill' });
@@ -87,12 +87,16 @@ export function createListenCard(options: ListenCardOptions): ListenCardControll
     { class: 'wave-progress', 'data-testid': `${prefix}-progress`, hidden: true },
     progressFill,
   );
-  const timeText = el('span', { class: 'listen-time', 'data-testid': `${prefix}-time` }, `남은 시간 ${clock(duration)}`);
+  const timeText = el(
+    'span',
+    { class: 'listen-time', 'data-testid': `${prefix}-time` },
+    t('listen.time', { clock: clock(duration) }),
+  );
   const metaRow = el(
     'div',
     { class: 'listen-meta' },
     timeText,
-    el('span', { class: 'listen-caption' }, '파형은 소리의 모양을 보여 줘요'),
+    el('span', { class: 'listen-caption' }, t('listen.caption')),
   );
   const liveRegion = el('p', {
     class: 'sr-only',
@@ -104,7 +108,7 @@ export function createListenCard(options: ListenCardOptions): ListenCardControll
   const exhaustedNote = el(
     'p',
     { class: 'listen-exhausted', 'data-testid': `${prefix}-exhausted`, hidden: true },
-    '두 번 다 들었어요. 이제 권역을 고르거나 힌트를 봐 주세요. 해설 카드에서는 다시 들을 수 있어요.',
+    t('listen.exhaustedNote'),
   );
   const errorBox = el('p', {
     class: 'listen-error',
@@ -112,23 +116,21 @@ export function createListenCard(options: ListenCardOptions): ListenCardControll
     'data-testid': `${prefix}-error`,
     hidden: true,
   });
-  const waveWrap = el(
-    'div',
-    { class: 'listen-wave' },
-    canvas,
-    progressTrack,
-    metaRow,
-  );
+  const waveWrap = el('div', { class: 'listen-wave' }, canvas, progressTrack, metaRow);
   const mainWrap = el(
     'div',
     { class: 'listen-main' },
     button,
-    el('p', { class: 'listen-sub' }, '누를 때만 재생돼요 · 자동 재생 없음'),
+    el('p', { class: 'listen-sub' }, t('listen.sub')),
     exhaustedNote,
   );
   const element = el(
     'section',
-    { class: 'listen-card', 'aria-label': '소리 듣기', 'data-testid': `${prefix}-card` },
+    {
+      class: 'listen-card',
+      'aria-label': t('listen.sectionAria'),
+      'data-testid': `${prefix}-card`,
+    },
     mainWrap,
     waveWrap,
     liveRegion,
@@ -162,30 +164,31 @@ export function createListenCard(options: ListenCardOptions): ListenCardControll
     const mine = isMine(snap);
     const status = mine ? snap.status : 'idle';
     const reduced = isReducedMotion();
+    const replayLabel = options.idleLabel ?? t('listen.replay');
 
     // 버튼 상태
     let labelText: string;
     let ariaLabel: string;
     let disabled = false;
-    let iconName: 'speaker' | 'stop' | 'pause' = 'speaker';
+    let iconName: 'speaker' | 'stop' = 'speaker';
     if (status === 'loading') {
-      labelText = '소리 불러오는 중…';
-      ariaLabel = '소리를 불러오는 중';
+      labelText = t('listen.loading');
+      ariaLabel = t('listen.loadingAria');
       disabled = true;
     } else if (status === 'playing') {
-      labelText = '정지';
-      ariaLabel = '소리 정지';
+      labelText = t('listen.stop');
+      ariaLabel = t('listen.stopAria');
       iconName = 'stop';
     } else if (limited && remaining <= 0) {
-      labelText = `듣기 횟수를 다 썼어요 (0 / ${maxPlays})`;
-      ariaLabel = '듣기 횟수를 다 썼어요';
+      labelText = t('listen.exhaustedBtn', { max: maxPlays });
+      ariaLabel = t('listen.exhaustedAria');
       disabled = true;
     } else if (limited) {
-      labelText = `소리 듣기 (${remaining} / ${maxPlays})`;
-      ariaLabel = `소리 듣기, 남은 횟수 ${remaining}회`;
+      labelText = t('listen.limited', { remaining, max: maxPlays });
+      ariaLabel = t('listen.ariaRemaining', { n: remaining });
     } else {
-      labelText = options.idleLabel ?? '다시 듣기';
-      ariaLabel = labelText;
+      labelText = replayLabel;
+      ariaLabel = replayLabel;
     }
     labelSpan.textContent = labelText;
     button.setAttribute('aria-label', ariaLabel);
@@ -220,18 +223,18 @@ export function createListenCard(options: ListenCardOptions): ListenCardControll
 
     // 남은 시간
     if (status === 'error') {
-      timeText.textContent = '남은 시간 —';
+      timeText.textContent = t('listen.timeNone');
     } else if (status === 'ended' && mine) {
-      timeText.textContent = '남은 시간 0:00';
+      timeText.textContent = t('listen.time', { clock: '0:00' });
     } else {
       const left = Math.max(0, duration - elapsed);
-      timeText.textContent = `남은 시간 ${clock(left)}`;
+      timeText.textContent = t('listen.time', { clock: clock(left) });
     }
 
-    // 오류 안내
+    // 오류 안내 (플레이어의 오류 종류를 현재 언어 문구로 바꿔 보여 준다)
     if (mine && status === 'error' && snap.errorMessage) {
       errorBox.hidden = false;
-      errorBox.textContent = snap.errorMessage;
+      errorBox.textContent = snap.errorKind === 'offline' ? t('audio.offline') : t('audio.loadError');
     } else {
       errorBox.hidden = true;
       errorBox.textContent = '';
@@ -245,20 +248,22 @@ export function createListenCard(options: ListenCardOptions): ListenCardControll
     if (own !== lastOwnStatus) {
       const wasMineActive = lastOwnStatus === 'playing' || lastOwnStatus === 'loading';
       if (own === 'loading') {
-        announce('소리를 불러오는 중이에요.');
+        announce(t('listen.liveLoading'));
       } else if (own === 'playing') {
         // limited 모드의 시작 알림은 횟수를 줄인 뒤 handleClick에서 한 번만 알린다.
-        if (!limited) announce('소리 재생을 시작했어요.');
+        if (!limited) announce(t('listen.liveStarted'));
       } else if (own === 'ended') {
-        announce(
-          limited
-            ? remaining > 0
-              ? `소리가 끝났어요. 남은 듣기 횟수 ${remaining}회.`
-              : '소리가 끝났어요. 듣기 횟수를 다 썼어요.'
-            : '소리가 끝났어요.',
-        );
+        if (limited) {
+          announce(
+            remaining > 0
+              ? t('listen.liveEndedLimitedLeft', { n: remaining })
+              : t('listen.liveEndedLimitedNone'),
+          );
+        } else {
+          announce(t('listen.liveEnded'));
+        }
       } else if (wasMineActive && (own === 'idle' || own === 'other')) {
-        announce('소리를 멈췄어요.');
+        announce(t('listen.liveStopped'));
       }
       lastOwnStatus = own;
     }
@@ -276,9 +281,8 @@ export function createListenCard(options: ListenCardOptions): ListenCardControll
     if (after.src === src && after.status === 'playing' && limited) {
       remaining = Math.max(0, remaining - 1);
       options.onPlayStarted?.(remaining);
-      // 남은 횟수를 버튼·알림에 즉시 반영
       refresh();
-      announce(`소리 재생을 시작했어요. 남은 듣기 횟수 ${remaining}회.`);
+      announce(t('listen.liveStartedLimited', { n: remaining }));
     }
   }
 
@@ -302,7 +306,6 @@ export function createListenCard(options: ListenCardOptions): ListenCardControll
   }
   window.addEventListener('resize', onResize);
 
-  // 첫 그리기
   refresh();
 
   return {

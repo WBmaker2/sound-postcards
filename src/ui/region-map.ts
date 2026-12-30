@@ -1,6 +1,8 @@
 import { MAP_REGIONS, MAP_VIEWBOX } from '../data/map-geometry';
-import { getRegion, REGIONS } from '../domain/regions';
+import { REGIONS } from '../domain/regions';
 import type { RegionId } from '../domain/types';
+import { t } from '../i18n';
+import { regionMapLabel, regionName } from '../i18n/content';
 import { svgEl } from './dom';
 
 let mapSeq = 0;
@@ -77,12 +79,12 @@ function makePatternChildren(pattern: string): SVGElement[] {
 export function createRegionMap(options: RegionMapOptions = {}): SVGSVGElement {
   const seq = ++mapSeq;
   const highlight = options.highlight ?? null;
-  const highlightRegion = highlight ? getRegion(highlight) : null;
+  // 강조할 권역이 있으면 현재 언어의 권역 이름으로 설명을 만든다.
   const label =
     options.description ??
-    (highlightRegion
-      ? `학습용 단순화 세계 지도에서 ${highlightRegion.label} 권역을 강조했어요.`
-      : '학습용 단순화 세계 지도. 여섯 권역이 각자의 색과 무늬로 나뉘어 있어요.');
+    (highlight
+      ? t('map.altHighlight', { region: regionName(highlight) })
+      : t('map.altDefault'));
 
   const svg = svgEl('svg', {
     viewBox: `0 0 ${MAP_VIEWBOX.width} ${MAP_VIEWBOX.height}`,
@@ -151,7 +153,7 @@ export function createRegionMap(options: RegionMapOptions = {}): SVGSVGElement {
         'text-anchor': 'middle',
         'dominant-baseline': 'central',
       });
-      text.textContent = region.mapLabel;
+      text.textContent = regionMapLabel(region.id);
       regionGroup.appendChild(text);
     }
     group.appendChild(regionGroup);

@@ -1,6 +1,14 @@
-import { getRegion } from '../domain/regions';
-import { PLACE_TYPE_LABELS } from '../domain/stamps';
 import type { SoundStamp } from '../domain/types';
+import { getLanguage, t } from '../i18n';
+import {
+  creatorName,
+  modifiedNote,
+  placeTypeName,
+  regionName,
+  stampLocation,
+  stampTagLabel,
+  stampText,
+} from '../i18n/content';
 import { el, icon } from './dom';
 import { createListenCard, type ListenCardController } from './listen-card';
 import { createListenNoteEditor } from './listen-note';
@@ -37,11 +45,12 @@ export interface ExplanationController {
 }
 
 /**
- * 해설 카드: 제목·위치·다시 듣기(횟수 제한 없음)·해설·감상 포인트·태그·출처/라이선스·수정 내역.
+ * 해설 카드: 제목·위치·다시 듣기(횟수 제한 없음)·해설·감상 포인트·감상 노트·태그·출처/라이선스·수정 내역.
  * 소리를 못 들어도 이 카드만으로 학습·수집이 가능하다.
  */
 export function createExplanationCard(options: ExplanationOptions): ExplanationController {
   const { stamp } = options;
+  const lang = getLanguage();
   const seq = ++expSeq;
   const titleId = `exp-title-${seq}`;
   const compact = options.compact === true;
@@ -50,7 +59,6 @@ export function createExplanationCard(options: ExplanationOptions): ExplanationC
   const listen = createListenCard({
     stamp,
     mode: 'unlimited',
-    idleLabel: '다시 듣기',
     testIdPrefix: options.replayTestIdPrefix ?? 'replay',
   });
 
@@ -58,7 +66,7 @@ export function createExplanationCard(options: ExplanationOptions): ExplanationC
     highlight: stamp.region,
     showLabels: false,
     className: 'explanation-map',
-    description: `학습용 단순화 세계 지도. 이 소리는 ${getRegion(stamp.region).label} 권역에 있어요.`,
+    description: t('exp.mapAlt', { region: regionName(stamp.region, lang) }),
   });
 
   const meta = el(
@@ -68,20 +76,16 @@ export function createExplanationCard(options: ExplanationOptions): ExplanationC
       'p',
       { class: 'explanation-badges' },
       regionBadge(stamp.region),
-      el('span', { class: 'place-chip' }, PLACE_TYPE_LABELS[stamp.placeType]),
+      el('span', { class: 'place-chip' }, placeTypeName(stamp.placeType, lang)),
       stamp.isSample ? sampleBadge() : null,
     ),
-    el(headingTag, { class: 'explanation-title', id: titleId, 'data-testid': 'explanation-title' }, stamp.title),
-    el('p', { class: 'explanation-location' }, `${stamp.country} · ${stamp.city}`),
+    el(headingTag, { class: 'explanation-title', id: titleId, 'data-testid': 'explanation-title' }, stampText(stamp, 'title', lang)),
+    el('p', { class: 'explanation-location' }, stampLocation(stamp, lang)),
   );
 
   const hero = el('div', { class: 'explanation-hero' }, mapSvg, meta);
 
-  const replayBlock = el(
-    'div',
-    { class: 'explanation-replay' },
-    listen.element,
-  );
+  const replayBlock = el('div', { class: 'explanation-replay' }, listen.element);
 
   const facts = el(
     'dl',
@@ -89,44 +93,40 @@ export function createExplanationCard(options: ExplanationOptions): ExplanationC
     el(
       'div',
       { class: 'fact' },
-      el('dt', {}, '어떤 소리인가요?'),
-      el('dd', { 'data-testid': 'explanation-description' }, stamp.description),
+      el('dt', {}, t('exp.what')),
+      el('dd', { 'data-testid': 'explanation-description' }, stampText(stamp, 'description', lang)),
     ),
     el(
       'div',
       { class: 'fact' },
-      el('dt', {}, '들어 볼 점'),
-      el('dd', { 'data-testid': 'explanation-point' }, stamp.listeningPoint),
+      el('dt', {}, t('exp.point')),
+      el('dd', { 'data-testid': 'explanation-point' }, stampText(stamp, 'listeningPoint', lang)),
     ),
   );
 
   const noteBlock = createListenNoteEditor(stamp.id, { compact });
 
   const tagList = el('p', { class: 'tag-list', dataset: { region: stamp.region } });
-  tagList.appendChild(el('span', { class: 'sr-only' }, '태그: '));
+  tagList.appendChild(el('span', { class: 'sr-only' }, t('exp.tagsSr')));
   for (const tag of stamp.tags) {
-    tagList.appendChild(el('span', { class: 'tag' }, `#${tag}`));
+    tagList.appendChild(el('span', { class: 'tag' }, `#${stampTagLabel(tag, lang)}`));
   }
 
   const licenseLine = el(
     'p',
     { class: 'license-line', 'data-testid': 'license-line' },
-    el('strong', {}, '출처·라이선스 '),
-    `${stamp.license} · ${stamp.creator}${stamp.recordedAt ? ` · ${stamp.recordedAt}` : ''}`,
+    el('strong', {}, t('exp.source')),
+    `${stamp.license} · ${creatorName(stamp.creator, lang)}${stamp.recordedAt ? ` · ${stamp.recordedAt}` : ''}`,
   );
   const sourceBlock = el(
     'div',
     { class: 'source-block' },
     licenseLine,
     stamp.sourceUrl
-      ? el('p', { class: 'source-url' }, el('strong', {}, '출처 링크 '), stamp.sourceUrl)
+      ? el('p', { class: 'source-url' }, el('strong', {}, t('exp.sourceUrl')), stamp.sourceUrl)
       : null,
-    el('p', { class: 'modified-line', 'data-testid': 'modified-line' }, el('strong', {}, '수정 '), stamp.modifiedNote),
-    el(
-      'p',
-      { class: 'map-disclaimer' },
-      '※ 지도는 학습용으로 단순화한 권역 표시예요. 정확한 국경을 나타내지 않아요.',
-    ),
+    el('p', { class: 'modified-line', 'data-testid': 'modified-line' }, el('strong', {}, t('exp.modified')), modifiedNote(stamp.modifiedNote, lang)),
+    el('p', { class: 'map-disclaimer' }, t('exp.mapDisclaimer')),
   );
 
   const collectedNote = options.collectedNote
@@ -149,13 +149,7 @@ export function createExplanationCard(options: ExplanationOptions): ExplanationC
     );
   }
 
-  const footnote = compact
-    ? null
-    : el(
-        'p',
-        { class: 'explain-footnote' },
-        '해설을 본 우표는 정답과 상관없이 우표첩에 붙어요. 점수와 순위는 저장하지 않아요.',
-      );
+  const footnote = compact ? null : el('p', { class: 'explain-footnote' }, t('quiz.footnote'));
 
   const article = el(
     'article',

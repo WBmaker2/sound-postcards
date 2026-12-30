@@ -1,10 +1,9 @@
 import { store } from '../app/store';
 import { NOTE_LIMITS, hasNoteContent } from '../domain/notes';
+import { t } from '../i18n';
 import { el } from './dom';
 
 let noteSeq = 0;
-
-const ELEMENT_PLACEHOLDERS = ['예: 물결 소리', '예: 멀리서 새 울음', '예: 바람 소리'];
 
 /**
  * 소리 감상 노트: 들리는 요소 3가지와 떠오르는 장면을 적어 두는 로컬 메모.
@@ -20,7 +19,7 @@ export function createListenNoteEditor(stampId: string, options: { compact?: boo
       id: `note-${seq}-el-${i + 1}`,
       class: 'text-input',
       maxlength: String(NOTE_LIMITS.element),
-      placeholder: ELEMENT_PLACEHOLDERS[i],
+      placeholder: t((`note.el${i + 1}Ph`) as 'note.el1Ph' | 'note.el2Ph' | 'note.el3Ph'),
       autocomplete: 'off',
       'data-testid': `note-element-${i + 1}`,
     });
@@ -32,7 +31,7 @@ export function createListenNoteEditor(stampId: string, options: { compact?: boo
     class: 'text-input text-area note-scene',
     rows: '2',
     maxlength: String(NOTE_LIMITS.scene),
-    placeholder: '예: 아침 바닷가에 앉아 바람을 맞는 장면',
+    placeholder: t('note.scenePh'),
     'data-testid': 'note-scene',
   });
   sceneInput.value = current.scene;
@@ -40,7 +39,7 @@ export function createListenNoteEditor(stampId: string, options: { compact?: boo
   const status = el(
     'p',
     { class: 'note-status', role: 'status', 'aria-live': 'polite', 'data-testid': 'note-status' },
-    hasNoteContent(current) ? '이 기기에 저장된 노트를 불러왔어요.' : '노트는 이 기기에만 저장돼요.',
+    hasNoteContent(current) ? t('note.statusLoaded') : t('note.statusDefault'),
   );
 
   let timer: number | null = null;
@@ -53,11 +52,11 @@ export function createListenNoteEditor(stampId: string, options: { compact?: boo
       timer = null;
     }
     const note = store.saveNote(stampId, collect());
-    status.textContent = hasNoteContent(note) ? '저장했어요. 이 기기에만 남아요.' : '노트를 비웠어요.';
+    status.textContent = hasNoteContent(note) ? t('note.saved') : t('note.cleared');
   }
 
   function scheduleSave(): void {
-    status.textContent = '적는 중…';
+    status.textContent = t('note.saving');
     if (timer !== null) window.clearTimeout(timer);
     timer = window.setTimeout(flush, 450);
   }
@@ -83,14 +82,10 @@ export function createListenNoteEditor(stampId: string, options: { compact?: boo
     el(
       'div',
       { class: 'note-head' },
-      el('h3', { id: `note-${seq}-heading`, class: 'note-title' }, '소리 감상 노트'),
-      el('span', { class: 'note-privacy' }, '이 기기에만 저장'),
+      el('h3', { id: `note-${seq}-heading`, class: 'note-title' }, t('note.heading')),
+      el('span', { class: 'note-privacy' }, t('note.privacy')),
     ),
-    el(
-      'p',
-      { class: 'note-hint' },
-      '들리는 요소 3가지와 떠오르는 장면을 짧게 적어 두고, 위의 해설·들어 볼 점과 비교해 보세요. 비워 두어도 괜찮아요.',
-    ),
+    el('p', { class: 'note-hint' }, t('note.hint')),
     el(
       'div',
       { class: 'note-elements' },
@@ -98,7 +93,7 @@ export function createListenNoteEditor(stampId: string, options: { compact?: boo
         el(
           'div',
           { class: 'note-field' },
-          el('label', { for: input.id }, `들리는 요소 ${i + 1}`),
+          el('label', { for: input.id }, t('note.elementLabel', { n: i + 1 })),
           input,
         ),
       ),
@@ -106,7 +101,7 @@ export function createListenNoteEditor(stampId: string, options: { compact?: boo
     el(
       'div',
       { class: 'note-field' },
-      el('label', { for: sceneInput.id }, '떠오르는 장면'),
+      el('label', { for: sceneInput.id }, t('note.sceneLabel')),
       sceneInput,
     ),
     status,

@@ -21,17 +21,12 @@ import { getPackById, MAIN_PACK_ID } from '../data/theme-packs';
 import { checkGuess } from '../domain/quiz';
 import { getRegion } from '../domain/regions';
 import type { RegionId, StampPack } from '../domain/types';
+import { getLanguage, t } from '../i18n';
+import { formatDateLongFromKey, packShortName, regionName, regionPatternName, stampText } from '../i18n/content';
 import { el, icon } from './dom';
 import { createExplanationCard } from './explanation-card';
-import { formatKoreanDate } from './home';
 import { createListenCard } from './listen-card';
 import { regionBadge, regionSwatch } from './region-ui';
-
-function koreanDateFromString(dateStr: string): string {
-  const [year, month, day] = dateStr.split('-').map(Number);
-  if (!year || !month || !day) return dateStr;
-  return formatKoreanDate(new Date(year, month - 1, day));
-}
 
 interface BuiltPhase {
   element: HTMLElement;
@@ -39,6 +34,7 @@ interface BuiltPhase {
 }
 
 export function renderQuizView(params: URLSearchParams): View {
+  const lang = getLanguage();
   const mode: QuizMode = params.get('mode') === 'today' ? 'today' : 'trip';
   const requestedPack = getPackById(params.get('pack'));
   // 오늘의 우표는 언제나 기본(세계) 팩에서 고른다. 테마 팩은 여행 모드에서만 쓴다.
@@ -81,15 +77,15 @@ export function renderQuizView(params: URLSearchParams): View {
 
   function header(): HTMLElement {
     const isToday = session.mode === 'today';
-    const tripName = pack.packId === MAIN_PACK_ID ? '세계 소리 여행' : pack.title;
+    const tripName = pack.packId === MAIN_PACK_ID ? t('quiz.worldTrip') : packShortName(pack, lang);
     const titleText = isToday
-      ? `오늘의 소리 우표 · ${koreanDateFromString(session.dateStr)}`
+      ? t('quiz.todayTitle', { date: formatDateLongFromKey(session.dateStr, lang) })
       : `${tripName} · ${session.index + 1} / ${session.steps.length}`;
     const backButton = el(
       'button',
       { type: 'button', class: 'topbar-back', 'data-testid': 'quiz-back', onclick: () => void handleBack() },
       icon('back', 20),
-      el('span', {}, '홈'),
+      el('span', {}, t('nav.home')),
     );
     const dots = isToday
       ? null
@@ -103,11 +99,11 @@ export function renderQuizView(params: URLSearchParams): View {
           ),
         );
     const right = isToday
-      ? el('span', { class: 'topbar-note' }, '하루에 한 장')
+      ? el('span', { class: 'topbar-note' }, t('quiz.todayNote'))
       : el(
           'button',
           { type: 'button', class: 'btn btn-ghost btn-small', 'data-testid': 'quit-trip', onclick: () => void handleQuit() },
-          '그만두기',
+          t('quiz.quit'),
         );
     return el(
       'header',
@@ -131,10 +127,10 @@ export function renderQuizView(params: URLSearchParams): View {
       return;
     }
     const quit = await confirmModal({
-      title: '여행을 그만둘까요?',
-      body: '지금까지 해설을 본 우표는 우표첩에 남아요. 정확히 찾은 수는 저장하지 않아요.',
-      confirmLabel: '그만두기',
-      cancelLabel: '계속 듣기',
+      title: t('quiz.quitTitle'),
+      body: t('quiz.quitBody'),
+      confirmLabel: t('quiz.quitConfirm'),
+      cancelLabel: t('quiz.quitCancel'),
       testId: 'quit',
     });
     if (quit) {
@@ -187,7 +183,7 @@ export function renderQuizView(params: URLSearchParams): View {
 
   function handleNext(): void {
     const total = store.totalCollectedInPack(pack);
-    showToast(`우표첩에 붙였어요! (${total} / ${pack.stamps.length})`, 'success', 2400);
+    showToast(t('quiz.toastPasted', { total, max: pack.stamps.length }), 'success', 2400);
     if (session.mode === 'trip') {
       const { finished } = advanceSession(session);
       if (finished) {
@@ -223,10 +219,10 @@ export function renderQuizView(params: URLSearchParams): View {
         tabindex: '-1',
         hidden: !step.hintOpen,
       },
-      el('p', { class: 'hint-label' }, '듣기 전 감각 힌트'),
-      el('p', { class: 'hint-text' }, step.stamp.hint),
+      el('p', { class: 'hint-label' }, t('quiz.hintLabel')),
+      el('p', { class: 'hint-text' }, stampText(step.stamp, 'hint', lang)),
     );
-    const hintToggleLabel = el('span', {}, step.hintOpen ? '힌트 접기' : '힌트 보기');
+    const hintToggleLabel = el('span', {}, step.hintOpen ? t('quiz.hintHide') : t('quiz.hintShow'));
     const hintToggle = el(
       'button',
       {
@@ -242,7 +238,7 @@ export function renderQuizView(params: URLSearchParams): View {
     const syncHint = () => {
       hintPanel.hidden = !step.hintOpen;
       hintToggle.setAttribute('aria-expanded', String(step.hintOpen));
-      hintToggleLabel.textContent = step.hintOpen ? '힌트 접기' : '힌트 보기';
+      hintToggleLabel.textContent = step.hintOpen ? t('quiz.hintHide') : t('quiz.hintShow');
     };
     hintToggle.addEventListener('click', () => {
       step.hintOpen = !step.hintOpen;
@@ -252,7 +248,7 @@ export function renderQuizView(params: URLSearchParams): View {
     const textModeNote = el(
       'p',
       { class: 'text-mode-note', 'data-testid': 'text-mode-note', hidden: !step.textMode },
-      '소리 없이도 괜찮아요. 위의 힌트를 보고 권역을 고르거나, ‘건너뛰고 해설 보기’로 넘어가도 우표가 붙어요.',
+      t('quiz.textModeNote'),
     );
     const textModeButton = el(
       'button',
@@ -270,7 +266,7 @@ export function renderQuizView(params: URLSearchParams): View {
         },
       },
       icon('textMode', 18),
-      el('span', {}, '소리를 못 들어요 · 힌트로 계속'),
+      el('span', {}, t('quiz.textModeBtn')),
     );
     if (step.textMode) textModeButton.hidden = true;
 
@@ -288,6 +284,7 @@ export function renderQuizView(params: URLSearchParams): View {
       class: 'choices',
       role: 'radiogroup',
       'aria-labelledby': questionId,
+      'aria-label': t('a11y.radiogroup'),
       'data-testid': 'choices',
     });
     for (const choice of step.choices) {
@@ -307,9 +304,9 @@ export function renderQuizView(params: URLSearchParams): View {
           'span',
           { class: 'choice-top' },
           regionSwatch(region.id, 'choice-swatch'),
-          el('span', { class: 'choice-label' }, choice.label),
+          el('span', { class: 'choice-label' }, regionName(choice.id, lang)),
         ),
-        el('span', { class: 'choice-pattern' }, region.patternLabel),
+        el('span', { class: 'choice-pattern' }, regionPatternName(region.id, lang)),
       );
       choiceButtons.push(button);
       choicesWrap.appendChild(button);
@@ -340,9 +337,9 @@ export function renderQuizView(params: URLSearchParams): View {
       el(
         'h2',
         { class: 'quiz-question', id: questionId, tabindex: '-1', 'data-testid': 'quiz-question' },
-        '이 소리는 어느 권역의 소리일까요?',
+        t('quiz.question'),
       ),
-      el('p', { class: 'question-sub' }, '권역은 색·무늬·이름으로 구분해요. 헷갈려도 괜찮아요.'),
+      el('p', { class: 'question-sub' }, t('quiz.questionSub')),
       choicesWrap,
       el(
         'div',
@@ -355,9 +352,9 @@ export function renderQuizView(params: URLSearchParams): View {
             'data-testid': 'skip-button',
             onclick: () => skipQuestion(step),
           },
-          '건너뛰고 해설 보기',
+          t('quiz.skip'),
         ),
-        el('span', { class: 'question-foot-note' }, '정답을 못 맞혀도 해설을 보면 우표가 붙어요'),
+        el('span', { class: 'question-foot-note' }, t('quiz.skipNote')),
       ),
     );
 
@@ -367,7 +364,7 @@ export function renderQuizView(params: URLSearchParams): View {
       el(
         'p',
         { class: 'stage-kicker' },
-        session.mode === 'today' ? '오늘의 문제 · 소리를 들어 보세요' : `문제 ${session.index + 1} · 소리를 들어 보세요`,
+        session.mode === 'today' ? t('quiz.stageToday') : t('quiz.stageTrip', { n: session.index + 1 }),
       ),
       listen.element,
       hintArea,
@@ -384,27 +381,33 @@ export function renderQuizView(params: URLSearchParams): View {
 
   function buildExplainPhase(step: StepState): BuiltPhase {
     const stamp = step.stamp;
-    const correctRegion = getRegion(stamp.region);
+    const correctName = regionName(stamp.region, lang);
 
     let variant: 'correct' | 'wrong' | 'skipped' = 'skipped';
     let mainText: string;
     let subText: string | null = null;
     if (step.answered && step.correct) {
       variant = 'correct';
-      mainText = '정확히 찾았어요!';
+      mainText = t('quiz.resultCorrect');
     } else if (step.answered) {
       variant = 'wrong';
-      mainText = `아쉽지만 이 소리의 고향은 ${correctRegion.label}이에요.`;
-      subText = '괜찮아요. 해설을 읽고 우표를 붙이면 돼요.';
+      mainText = t('quiz.resultWrong', { region: correctName });
+      subText = t('quiz.resultWrongSub');
     } else {
       variant = 'skipped';
-      mainText = `정답은 ${correctRegion.label}이에요.`;
-      subText = '건너뛰어도 우표는 우표첩에 붙어요. 해설을 천천히 읽어 보세요.';
+      mainText = t('quiz.resultSkipped', { region: correctName });
+      subText = t('quiz.resultSkippedSub');
     }
 
     const subLine =
       variant === 'correct'
-        ? el('p', { class: 'result-sub' }, '이 소리의 고향은 ', regionBadge(stamp.region), '이에요.')
+        ? el(
+            'p',
+            { class: 'result-sub' },
+            t('quiz.correctSubPre'),
+            regionBadge(stamp.region),
+            t('quiz.correctSubPost'),
+          )
         : el('p', { class: 'result-sub' }, subText ?? '');
     const banner = el(
       'div',
@@ -431,16 +434,16 @@ export function renderQuizView(params: URLSearchParams): View {
 
     const total = store.totalCollectedInPack(pack);
     const collectedNote = step.collectedNew
-      ? `우표첩에 새로 붙였어요. (${total} / ${pack.stamps.length})`
-      : `이미 우표첩에 있던 우표예요. (${total} / ${pack.stamps.length})`;
+      ? t('quiz.collectedNew', { total, max: pack.stamps.length })
+      : t('quiz.collectedOld', { total, max: pack.stamps.length });
 
     const isTrip = session.mode === 'trip';
     const isLast = session.index >= session.steps.length - 1;
     const nextLabel = isTrip
       ? isLast
-        ? '우표첩에 붙이기 → 결과 보기'
-        : '우표첩에 붙이기 → 다음 우표'
-      : '우표첩에 붙이기 → 우표첩 보기';
+        ? t('quiz.nextResult')
+        : t('quiz.nextNext')
+      : t('quiz.nextAlbum');
 
     const card = createExplanationCard({
       stamp,

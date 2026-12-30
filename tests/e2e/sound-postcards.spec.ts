@@ -1,5 +1,16 @@
 import { readFileSync, statSync } from 'node:fs';
-import { test, expect, type Download } from '@playwright/test';
+import { test, expect, type Download, type Page } from '@playwright/test';
+import { STAMP_TRANSLATIONS_EN } from '../../src/data/stamp-translations';
+import { stampsPack } from '../../src/data/stamps-pack';
+import {
+  creatorName,
+  modifiedNote,
+  placeTypeName,
+  regionName,
+  regionPatternName,
+  stampLocation,
+  stampTagLabel,
+} from '../../src/i18n/content';
 import {
   browserLocalDate,
   expectNoExternalRequests,
@@ -669,7 +680,7 @@ test.describe('설정·접근성 동작', () => {
     const saved = await page.evaluate(() =>
       JSON.parse(localStorage.getItem('sound-postcards:v1:settings') ?? '{}'),
     );
-    expect(saved).toEqual({ volume: 30, fontSize: 'lg', theme: 'dark', reducedMotion: true });
+    expect(saved).toEqual({ volume: 30, fontSize: 'lg', theme: 'dark', reducedMotion: true, language: 'ko' });
 
     // 설정 초기화: 취소 → 유지
     await page.getByTestId('settings-reset').click();
@@ -687,7 +698,7 @@ test.describe('설정·접근성 동작', () => {
     const reset = await page.evaluate(() =>
       JSON.parse(localStorage.getItem('sound-postcards:v1:settings') ?? '{}'),
     );
-    expect(reset).toEqual({ volume: 70, fontSize: 'md', theme: 'light', reducedMotion: false });
+    expect(reset).toEqual({ volume: 70, fontSize: 'md', theme: 'light', reducedMotion: false, language: 'ko' });
   });
 
   test('키보드만으로 힌트 보기·방향키 선택·수집·우표첩 상세 열기를 마친다', async ({ page }) => {
@@ -930,5 +941,311 @@ test.describe('테마 팩·감상 노트·교사용 수업 카드', () => {
     await page.getByTestId('license-pack-sound-postcards-sample-v1').click();
     await expect(page).toHaveURL(/#\/licenses$/);
     await expect(page.getByTestId('license-row')).toHaveCount(30);
+  });
+});
+
+async function switchToEnglish(page: Page): Promise<void> {
+  await page.goto('/#/settings');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
+  await page.getByTestId('lang-en').check();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('.topbar-title')).toHaveText('Settings');
+}
+
+/** 영어 화면에 한국어가 남아 있지 않은지 확인한다. (허용한 문구는 빼고 검사) */
+async function expectNoHangul(page: Page, label: string, allow: string[] = []): Promise<void> {
+  const text = await page.evaluate(() => document.body.innerText);
+  let cleaned = text;
+  for (const word of allow) cleaned = cleaned.split(word).join('');
+  const hangul = cleaned.match(/[^\n]*[가-힣][^\n]*/g);
+  expect(hangul, `${label}에 한국어 문구가 남아 있어요: ${(hangul ?? []).join(' | ')}`).toBeNull();
+}
+
+test.describe('다국어(영어) UI와 우표 해설', () => {
+  test('English로 바꾸면 설정·홈·추리·해설·우표첩·도움말·업데이트·라이선스·수업 카드·달력·내 소리가 영어로 바뀌고 새로고침 후에도 유지된다', async ({ page }) => {
+    await page.goto('/#/settings');
+    await expect(page.getByTestId('lang-ko')).toBeChecked();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
+    await expect(page.locator('#settings-display-heading')).toHaveText('보기');
+
+    // 언어 전환 → 즉시 설정 화면 전체가 영어로 다시 그려진다
+    await switchToEnglish(page);
+    await expect(page.getByTestId('lang-en')).toBeChecked();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.getByTestId('header-settings')).toHaveCount(0);
+    await expect(page.locator('#settings-sound-heading')).toHaveText('Sound');
+    await expect(page.locator('#settings-display-heading')).toHaveText('Display');
+    await expect(page.locator('#settings-offline-heading')).toHaveText('Offline Sound Pack');
+    await expect(page.locator('#settings-data-heading')).toHaveText('Data & Reset');
+    await expect(page.getByTestId('settings-reset')).toHaveText('Reset Settings');
+    await expect(page.locator('.topbar-note').first()).toHaveText('Saved on this device');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sound-postcards:v1:settings') ?? '{}'));
+    expect(saved.language).toBe('en');
+    await expectNoHangul(page, '영어 설정', ['한국어']);
+
+    // 새로고침 후에도 영어 유지
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.getByTestId('lang-en')).toBeChecked();
+    await expect(page.locator('h1.topbar-title')).toHaveText('Settings');
+
+    // 홈
+    await page.goto('/#/home');
+    await expect(page.getByTestId('header-settings')).toHaveText(/Settings/);
+    await expect(page.getByTestId('header-help')).toHaveText(/Help/);
+    await expect(page.getByTestId('start-trip')).toContainText('Start World Sound Trip');
+    await expect(page.getByTestId('go-album')).toContainText('View Album');
+    await expect(page.getByTestId('go-my')).toContainText('Record My 10 Seconds');
+    await expect(page.getByTestId('today-heading')).toHaveText(/today’s stamp/i);
+    await expect(page.locator('#today-heading')).toBeVisible();
+    await expect(page.locator('.hero-title')).toHaveText('Sound Postcards');
+    await expect(page.locator('.today-kicker')).toHaveText('Today’s Sound Stamp');
+    await expect(page.locator('#progress-heading')).toHaveText('Album Progress');
+    await expect(page.locator('#theme-heading')).toHaveText('Theme Sound Packs');
+    await expect(page.locator('.theme-card')).toHaveCount(4);
+    await expect(page.locator('.theme-title').first()).toHaveText('Ocean Sounds 12');
+    await expect(page.locator('.theme-desc').first()).toContainText('12 waterside moods');
+    await expect(page.locator('#how-heading')).toHaveText('How to Play');
+    await expect(page.getByTestId('go-teacher')).toHaveText('Teacher Lesson Card');
+    await expect(page.getByTestId('go-calendar')).toHaveText('My Stamp Calendar');
+    await expect(page.getByTestId('go-licenses')).toHaveText('Licenses & Sources');
+    await expect(page.getByTestId('open-updates')).toHaveText('Update History');
+    await expect(page.locator('.footer-note')).toContainText('No accounts, no servers');
+    await expect(page.locator('.skip-link')).toHaveText('Skip to main content');
+    await expect(page).toHaveTitle('Sound Postcards');
+    await expectNoHangul(page, '영어 홈');
+
+    // 도움말 모달
+    await page.getByTestId('open-help').click();
+    const helpModal = page.getByTestId('help-modal');
+    await expect(helpModal).toBeVisible();
+    await expect(helpModal.locator('.modal-title')).toHaveText('Help');
+    await expect(helpModal).toContainText('You Can Join Without Sound');
+    await expect(helpModal).toContainText('Changing Language');
+    await expect(helpModal.getByLabel('Close')).toBeVisible();
+    await expectNoHangul(page, '영어 도움말 모달', ['한국어']);
+    await page.keyboard.press('Escape');
+
+    // 업데이트 내역 모달
+    await page.getByTestId('open-updates').click();
+    const updatesModal = page.getByTestId('updates-modal');
+    await expect(updatesModal).toBeVisible();
+    await expect(updatesModal.locator('.modal-title')).toHaveText('Update History');
+    await expect(updatesModal.locator('.updates-date').first()).toHaveText('December 30, 2026');
+    await expect(updatesModal.locator('.updates-list li').first()).toContainText('Added a language setting');
+    await expectNoHangul(page, '영어 업데이트 내역 모달');
+    await page.keyboard.press('Escape');
+
+    // 오늘의 우표 추리 → 영어 힌트·해설
+    const today = await getTodayInfo(page);
+    const tr = STAMP_TRANSLATIONS_EN[today.stamp.id];
+    expect(tr).toBeTruthy();
+    await page.getByTestId('today-cta').click();
+    await expect(page.getByTestId('quiz-title')).toContainText('Today’s Sound Stamp');
+    await expect(page.getByTestId('quiz-question')).toHaveText('Which region is this sound from?');
+    await expect(page.getByTestId('listen-button')).toHaveText('Listen (2 / 2)');
+    const choiceTexts = await page.locator('.choice').allInnerTexts();
+    for (const text of choiceTexts) {
+      expect(text).not.toMatch(/[가-힣]/);
+    }
+    for (const regionId of ['east-asia', 'southeast-south-asia', 'europe', 'africa', 'americas', 'oceania'] as const) {
+      expect(regionName(regionId, 'en')).not.toMatch(/[가-힣]/);
+    }
+    const choice = page.locator(`.choice[data-region="${today.stamp.region}"]`);
+    await expect(choice).toContainText(regionName(today.stamp.region, 'en'));
+    await expect(choice).toContainText(regionPatternName(today.stamp.region, 'en'));
+
+    await page.getByTestId('hint-toggle').click();
+    await expect(page.getByTestId('hint-toggle')).toContainText('Hide hint');
+    await expect(page.getByTestId('hint-panel')).toContainText(tr.hint);
+    await expectNoHangul(page, '영어 추리');
+    await page.getByTestId('skip-button').click();
+
+    const card = page.getByTestId('explanation-card');
+    await expect(page.getByTestId('result-banner')).toContainText(`The answer is ${regionName(today.stamp.region, 'en')}.`);
+    await expect(page.getByTestId('explanation-title')).toHaveText(tr.title);
+    await expect(page.getByTestId('explanation-description')).toHaveText(tr.description);
+    await expect(page.getByTestId('explanation-point')).toHaveText(tr.listeningPoint);
+    await expect(card.locator('.explanation-location')).toHaveText(stampLocation(today.stamp, 'en'));
+    await expect(card.locator('.place-chip')).toHaveText(placeTypeName(today.stamp.placeType, 'en'));
+    await expect(card.locator('.tag-list')).toContainText(`#${stampTagLabel(today.stamp.tags[0], 'en')}`);
+    await expect(card.locator('.tag-list')).not.toContainText(`#${today.stamp.tags[0]}`);
+    await expect(page.getByTestId('sample-badge').first()).toHaveText('Sample sound');
+    await expect(page.getByTestId('license-line')).toContainText('Source & license');
+    await expect(page.getByTestId('license-line')).toContainText(creatorName(today.stamp.creator, 'en'));
+    await expect(page.getByTestId('modified-line')).toContainText(modifiedNote(today.stamp.modifiedNote, 'en'));
+    await expect(card.locator('.map-disclaimer')).toContainText('simplified learning diagram');
+    await expect(card.locator('.explanation-map')).toHaveAttribute('aria-label', new RegExp(`This sound is in the .* region`));
+    await expect(page.getByTestId('note-block').locator('.note-title')).toHaveText('Listening Notes');
+    await expect(page.getByTestId('note-element-1')).toHaveAttribute('placeholder', 'e.g. Wave sounds');
+    await expect(page.getByTestId('note-scene')).toHaveAttribute('placeholder', /Sitting on a beach/);
+    await expect(page.getByTestId('collected-note')).toContainText('Added to your album. (1 / 30)');
+    await expect(page.getByTestId('next-button')).toContainText('Add to album → View album');
+    await expect(card.locator('.explain-footnote')).toContainText('No scores or rankings are saved');
+    await expectNoHangul(page, '영어 해설');
+    await page.getByTestId('next-button').click();
+
+    // 우표첩
+    await expect(page).toHaveURL(/#\/album$/);
+    await expect(page.locator('h1.topbar-title')).toHaveText('Album');
+    await expect(page.getByTestId('album-progress')).toHaveText('1 / 30');
+    await expect(page.locator('.album-summary-text')).toHaveText('Stamps collected: 1. Fill the remaining 29 spots one by one.');
+    await expect(page.getByTestId('album-filters')).toContainText('All');
+    await expect(page.locator('.stamp-slot.is-locked').first()).toContainText('Stamp not collected yet');
+    await expect(page.locator('.stamp-slot.is-locked').first()).toHaveAttribute('aria-label', /stamp not collected yet/);
+    const collectedSlot = page.getByTestId(`stamp-${today.stamp.id}`);
+    await expect(collectedSlot).toHaveAttribute('aria-label', `${regionName(today.stamp.region, 'en')} stamp, ${tr.title}. Collected. Open details.`);
+    await expect(collectedSlot.locator('.stamp-title')).toHaveText(tr.title);
+    await expect(collectedSlot.locator('.stamp-loc')).toHaveText(stampLocation(today.stamp, 'en'));
+    await expect(page.getByTestId('album-reset')).toHaveText(/Reset Album/);
+    await expect(page.getByTestId('album-go-my')).toContainText('My Sounds');
+    await expectNoHangul(page, '영어 우표첩');
+    // 잠긴 우표는 모두 영어 안내를 쓴다 (아직 모으지 않은 기본 우표)
+    await expectNoHangul(page, '영어 잠긴 우표');
+
+    // 우표 상세 모달
+    await collectedSlot.click();
+    const detail = page.getByTestId('stamp-detail-modal');
+    await expect(detail).toBeVisible();
+    await expect(detail.locator('.modal-title')).toHaveText('Stamp Details');
+    await expect(detail.locator('.modal-close')).toHaveAttribute('aria-label', 'Close');
+    await expect(detail.getByTestId('explanation-title')).toHaveText(tr.title);
+    await expect(detail.getByTestId('explanation-description')).toHaveText(tr.description);
+    await expect(detail.locator('.note-title')).toHaveText('Listening Notes');
+    await expectNoHangul(page, '영어 우표 상세 모달');
+    await detail.getByLabel('Close').click();
+    await expect(detail).toBeHidden();
+
+    // 라이선스·출처
+    await page.goto('/#/licenses');
+    await expect(page.locator('h1.topbar-title')).toHaveText('Licenses & Sources');
+    await expect(page.locator('.topbar-note')).toContainText('5 packs · 78 stamps');
+    await expect(page.getByTestId('sample-pack-banner')).toContainText('This is a development sample pack for now');
+    await expect(page.getByTestId('sample-pack-banner')).toContainText('synthetic development samples');
+    await expect(page.getByTestId('sample-pack-banner')).toContainText('World Sound Stamps');
+    await expect(page.locator('#license-table-heading')).toHaveText('Source Table for All 30 Stamps');
+    await expect(page.locator('.license-table thead')).toContainText('Title');
+    await expect(page.locator('.license-table thead')).toContainText('Source URL');
+    const firstStamp = stampsPack.stamps[0];
+    const firstRow = page.getByTestId('license-row').first();
+    await expect(firstRow).toContainText(STAMP_TRANSLATIONS_EN[firstStamp.id].title);
+    await expect(firstRow).toContainText(stampLocation(firstStamp, 'en'));
+    await expect(firstRow).toContainText(creatorName(firstStamp.creator, 'en'));
+    await expect(firstRow).toContainText(modifiedNote(firstStamp.modifiedNote, 'en'));
+    await expect(page.getByTestId('license-pack-sound-postcards-sample-v1')).toContainText('Main pack');
+    await expect(page.getByTestId('license-pack-theme-ocean-v1')).toContainText('Ocean Sounds 12');
+    await expect(page.locator('#app-license-heading')).toHaveText('What This App Uses');
+    await expect(page.locator('.license-doc-link')).toContainText('Full per-stamp license text');
+    await expectNoHangul(page, '영어 라이선스');
+    await page.getByTestId('license-pack-theme-festival-v1').click();
+    await expect(page.getByTestId('sample-pack-banner')).toContainText('Festival & Music 12');
+    await expect(page.getByTestId('license-row')).toHaveCount(12);
+    await expect(page.getByTestId('license-row').first()).toContainText(STAMP_TRANSLATIONS_EN['theme-festival-01'].title);
+    await expectNoHangul(page, '영어 테마 라이선스');
+
+    // 교사용 수업 카드·활동지
+    await page.goto('/#/teacher');
+    await expect(page.locator('h1.topbar-title')).toHaveText('Teacher Lesson Card');
+    await expect(page.getByTestId('teacher-print-top')).toHaveText(/Print Worksheet/);
+    await expect(page.locator('.teacher-hero-title')).toContainText('Listen to 10 seconds from the world');
+    await expect(page.locator('.lesson-step')).toHaveCount(4);
+    await expect(page.locator('.lesson-phase').nth(0)).toHaveText('Intro');
+    await expect(page.locator('.lesson-phase').nth(1)).toHaveText('Main');
+    await expect(page.locator('.lesson-phase').nth(3)).toHaveText('Wrap-up');
+    await expect(page.locator('#lesson-flow-heading')).toHaveText('40-Minute Lesson Flow');
+    await expect(page.getByTestId('teacher-print')).toContainText('Print Worksheet / Save as PDF');
+    await expect(page.locator('#worksheet-heading')).toHaveText('Listen for 10 seconds, write down the world');
+    await expect(page.locator('.worksheet-table thead')).toContainText('Sound 1');
+    await expect(page.locator('.worksheet-fields')).toContainText('Name');
+    await expect(page.locator('.teacher-footnote')).toContainText('My Stamp Calendar');
+    await expectNoHangul(page, '영어 수업 카드');
+
+    // 내 우표 달력
+    await page.goto('/#/calendar');
+    await expect(page.locator('h1.topbar-title')).toHaveText('My Stamp Calendar');
+    await expect(page.locator('.topbar-subnote')).toHaveText('Saved on this device');
+    await expect(page.getByTestId('calendar-month')).toHaveText(/^[A-Z][a-z]+ \d{4}$/);
+    await expect(page.locator('.calendar-table thead th')).toHaveText(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+    await expect(page.getByTestId('calendar-prev')).toHaveAttribute('aria-label', 'Previous month');
+    await expect(page.getByTestId('calendar-next')).toHaveAttribute('aria-label', 'Next month');
+    await expect(page.getByTestId('calendar-today')).toHaveText('This month');
+    await expect(page.getByTestId('calendar-total')).toHaveText('No recordings');
+    await expect(page.getByTestId('cal-empty')).toContainText('No recorded sounds yet');
+    await expect(page.getByTestId('calendar-go-my')).toContainText('Record a Sound');
+    await expectNoHangul(page, '영어 달력');
+
+    // 내 소리
+    await page.goto('/#/my');
+    await expect(page.locator('h1.topbar-title')).toHaveText('My 10-Second Sounds');
+    await expect(page.locator('.topbar-note')).toHaveText('Device only');
+    await expect(page.getByTestId('record-start')).toContainText('Start Recording (up to 10s)');
+    await expect(page.getByTestId('my-privacy-note')).toContainText('Saved on this device only · Never sent to a server');
+    await expect(page.getByTestId('my-tag-자연')).toHaveText('Nature');
+    await expect(page.getByTestId('my-tag-기타')).toHaveText('Other');
+    await expect(page.getByTestId('my-calendar-link')).toContainText('Open My Stamp Calendar');
+    await expect(page.getByTestId('my-list-status')).toContainText('No saved sounds yet');
+    await expectNoHangul(page, '영어 내 소리');
+
+    // 결과 빈 화면
+    await page.goto('/#/result');
+    await expect(page.getByTestId('result-empty')).toContainText('No trip results yet');
+    await expect(page.getByTestId('result-new-trip')).toContainText('Start World Sound Trip');
+    await expectNoHangul(page, '영어 빈 결과');
+
+    // 테마 팩 우표첩·추리 제목
+    await page.goto('/#/album?pack=theme-forest-v1');
+    await expect(page.locator('h1.topbar-title')).toHaveText('Forest & Birds 12');
+    await expect(page.locator('.topbar-subnote')).toHaveText('Theme pack album');
+    await expect(page.getByTestId('theme-offline-note')).toContainText('Sounds in this theme pack are saved to this device');
+    await expectNoHangul(page, '영어 테마 우표첩');
+    await page.goto('/#/quiz?mode=trip&pack=theme-forest-v1');
+    await expect(page.getByTestId('quiz-title')).toHaveText('Forest & Birds 12 · 1 / 5');
+    await expect(page.getByTestId('quiz-question')).toHaveText('Which region is this sound from?');
+    await expectNoHangul(page, '영어 테마 추리');
+
+    // 설정 초기화 → 한국어로 돌아온다
+    await page.goto('/#/settings');
+    await page.getByTestId('settings-reset').click();
+    await expect(page.getByTestId('settings-reset-modal')).toContainText('Reset settings to defaults?');
+    await page.getByTestId('settings-reset-confirm').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
+    await expect(page.locator('h1.topbar-title')).toHaveText('설정');
+    await expect(page.getByTestId('lang-ko')).toBeChecked();
+
+    // 실제로 요청을 가로채 외부 요청이 없었는지 확인
+    const externalCheck: string[] = [];
+    page.on('request', (request) => externalCheck.push(request.url()));
+    await page.goto('/#/home');
+    await expect(page.locator('.hero-title')).toHaveText('10초 소리 우표');
+    expectNoExternalRequests(externalCheck, BASE_URL);
+  });
+
+  test('영어 화면: 320px 폭에서도 가로 스크롤이 없고 주요 화면이 영어로 표시된다', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await switchToEnglish(page);
+    await expectNoHorizontalOverflow(page, '설정 (영어)');
+
+    await page.goto('/#/home');
+    await expect(page.locator('#how-heading')).toHaveText('How to Play');
+    await expectNoHorizontalOverflow(page, '홈 (영어)');
+    await page.getByTestId('today-cta').click();
+    await expect(page.getByTestId('quiz-question')).toHaveText('Which region is this sound from?');
+    await expectNoHorizontalOverflow(page, '추리 (영어)');
+    await page.getByTestId('hint-toggle').click();
+    await page.getByTestId('skip-button').click();
+    await expectNoHorizontalOverflow(page, '해설 (영어)');
+    await page.getByTestId('next-button').click();
+    await expectNoHorizontalOverflow(page, '우표첩 (영어)');
+    await page.goto('/#/my');
+    await expectNoHorizontalOverflow(page, '내 소리 (영어)');
+    await page.goto('/#/licenses');
+    await expectNoHorizontalOverflow(page, '라이선스 (영어)');
+    await page.goto('/#/teacher');
+    await expectNoHorizontalOverflow(page, '수업 카드 (영어)');
+    await page.goto('/#/calendar');
+    await expectNoHorizontalOverflow(page, '달력 (영어)');
+    await page.goto('/#/result');
+    await expectNoHorizontalOverflow(page, '결과 (영어)');
   });
 });

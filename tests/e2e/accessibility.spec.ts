@@ -180,6 +180,80 @@ test.describe('접근성 자동 점검', () => {
     await expectNoIssues(page, '테마 팩 라이선스');
   });
 
+  test('영어 화면에서도 모든 화면과 모달에 접근성 문제가 없다', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'sound-postcards:v1:settings',
+        JSON.stringify({ volume: 70, fontSize: 'md', theme: 'light', reducedMotion: false, language: 'en' }),
+      );
+    });
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('.hero-title')).toHaveText('Sound Postcards');
+    await expectNoIssues(page, '영어 홈');
+
+    await page.getByTestId('open-help').click();
+    await expect(page.getByTestId('help-modal')).toBeVisible();
+    await expectNoIssues(page, '영어 도움말 모달');
+    await page.keyboard.press('Escape');
+
+    await page.getByTestId('today-cta').click();
+    await expect(page.getByTestId('quiz-question')).toHaveText('Which region is this sound from?');
+    await expectNoIssues(page, '영어 듣기·추리');
+    await page.getByTestId('skip-button').click();
+    await expect(page.getByTestId('explanation-card')).toBeVisible();
+    await expectNoIssues(page, '영어 해설 카드');
+    await page.getByTestId('next-button').click();
+    await expect(page.getByTestId('album-progress')).toHaveText('1 / 30');
+    await expectNoIssues(page, '영어 우표첩');
+
+    await page.locator('.stamp-slot.is-collected').first().click();
+    await expect(page.getByTestId('stamp-detail-modal')).toBeVisible();
+    await expectNoIssues(page, '영어 우표 상세 모달');
+    await page.keyboard.press('Escape');
+
+    await page.getByTestId('album-reset').click();
+    await expect(page.getByTestId('album-reset-modal')).toBeVisible();
+    await expectNoIssues(page, '영어 초기화 확인 모달');
+    await page.keyboard.press('Escape');
+
+    await page.goto('/#/my');
+    await expect(page.getByTestId('record-start')).toBeVisible();
+    await expectNoIssues(page, '영어 내 10초 소리 기록');
+
+    await page.goto('/#/licenses');
+    await expect(page.getByTestId('license-row')).toHaveCount(30);
+    await expectNoIssues(page, '영어 라이선스·출처');
+
+    await page.goto('/#/settings');
+    await expect(page.getByTestId('volume-range')).toBeVisible();
+    await expectNoIssues(page, '영어 설정');
+    await page.getByTestId('settings-updates').click();
+    await expect(page.getByTestId('updates-modal')).toBeVisible();
+    await expectNoIssues(page, '영어 업데이트 내역 모달');
+    await page.keyboard.press('Escape');
+
+    await page.goto('/#/result');
+    await expect(page.getByTestId('result-empty')).toBeVisible();
+    await expectNoIssues(page, '영어 빈 결과 화면');
+
+    await page.goto('/#/teacher');
+    await expect(page.getByTestId('worksheet')).toBeVisible();
+    await expectNoIssues(page, '영어 교사용 수업 카드');
+
+    await page.goto('/#/calendar');
+    await expect(page.getByTestId('calendar-month')).toBeVisible();
+    await expectNoIssues(page, '영어 내 우표 달력');
+
+    await page.goto('/#/album?pack=theme-forest-v1');
+    await expect(page.getByTestId('album-progress')).toHaveText('0 / 12');
+    await expectNoIssues(page, '영어 테마 우표첩');
+
+    await page.goto('/#/licenses?pack=theme-city-v1');
+    await expect(page.getByTestId('license-row')).toHaveCount(12);
+    await expectNoIssues(page, '영어 테마 팩 라이선스');
+  });
+
   test('모달은 포커스를 가두고, Esc로 닫으면 연 버튼으로 포커스를 돌려준다', async ({ page }) => {
     await page.goto('/');
     const opener = page.getByTestId('open-help');

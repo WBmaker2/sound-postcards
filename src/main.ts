@@ -4,15 +4,8 @@ import { registerServiceWorker } from './app/offline';
 import { parseHash } from './app/router';
 import { store } from './app/store';
 import type { View } from './app/view';
-import { renderAlbumView } from './ui/album';
-import { renderCalendarView } from './ui/calendar';
+import { t } from './i18n';
 import { renderHomeView } from './ui/home';
-import { renderLicensesView } from './ui/licenses';
-import { renderMySoundsView } from './ui/my-sounds';
-import { renderQuizView } from './ui/quiz-view';
-import { renderResultView } from './ui/result';
-import { renderSettingsView } from './ui/settings';
-import { renderTeacherView } from './ui/teacher';
 
 const foundMain = document.getElementById('main');
 if (!foundMain) throw new Error('앱을 넣을 #main 요소를 찾지 못했어요.');
@@ -21,36 +14,77 @@ const mainRoot: HTMLElement = foundMain;
 let currentView: View | null = null;
 let renderSeq = 0;
 
-function createView(route: ReturnType<typeof parseHash>): { view: View; title: string } {
+type Route = ReturnType<typeof parseHash>;
+
+/**
+ * 경로별 화면은 첫 방문 때 동적 import로 불러온다(코드 분할).
+ * 첫 화면(홈)만 바로 포함하고 나머지는 필요할 때만 받아 첫 전송량을 줄인다.
+ * 서비스 워커가 모든 조각을 미리 저장하므로 오프라인에서도 그대로 열린다.
+ */
+async function createView(route: Route): Promise<{ view: View; title: string }> {
   switch (route.name) {
     case 'quiz': {
+      const { renderQuizView } = await import('./ui/quiz-view');
       const today = route.params.get('mode') === 'today';
       return {
         view: renderQuizView(route.params),
-        title: today ? '오늘의 소리 우표 · 10초 소리 우표' : '세계 소리 여행 · 10초 소리 우표',
+        title: today ? t('titles.quizToday') : t('titles.quizTrip'),
       };
     }
-    case 'result':
-      return { view: renderResultView(), title: '여행 결과 · 10초 소리 우표' };
-    case 'album':
-      return { view: renderAlbumView(route.params), title: '우표첩 · 10초 소리 우표' };
-    case 'my':
-      return { view: renderMySoundsView(), title: '내 10초 소리 기록 · 10초 소리 우표' };
-    case 'licenses':
-      return { view: renderLicensesView(route.params), title: '라이선스·출처 · 10초 소리 우표' };
-    case 'settings':
-      return { view: renderSettingsView(), title: '설정 · 10초 소리 우표' };
-    case 'teacher':
-      return { view: renderTeacherView(), title: '교사용 수업 카드 · 10초 소리 우표' };
-    case 'calendar':
-      return { view: renderCalendarView(), title: '내 우표 달력 · 10초 소리 우표' };
+    case 'result': {
+      const { renderResultView } = await import('./ui/result');
+      return { view: renderResultView(), title: t('titles.result') };
+    }
+    case 'album': {
+      const { renderAlbumView } = await import('./ui/album');
+      return { view: renderAlbumView(route.params), title: t('titles.album') };
+    }
+    case 'my': {
+      const { renderMySoundsView } = await import('./ui/my-sounds');
+      return { view: renderMySoundsView(), title: t('titles.my') };
+    }
+    case 'licenses': {
+      const { renderLicensesView } = await import('./ui/licenses');
+      return { view: renderLicensesView(route.params), title: t('titles.licenses') };
+    }
+    case 'settings': {
+      const { renderSettingsView } = await import('./ui/settings');
+      return { view: renderSettingsView(), title: t('titles.settings') };
+    }
+    case 'teacher': {
+      const { renderTeacherView } = await import('./ui/teacher');
+      return { view: renderTeacherView(), title: t('titles.teacher') };
+    }
+    case 'calendar': {
+      const { renderCalendarView } = await import('./ui/calendar');
+      return { view: renderCalendarView(), title: t('titles.calendar') };
+    }
     case 'home':
     default:
-      return { view: renderHomeView(), title: '10초 소리 우표' };
+      return { view: renderHomeView(), title: t('titles.home') };
   }
 }
 
-function renderRoute(): void {
+function showFallback(): void {
+  mainRoot.replaceChildren();
+  const fallback = document.createElement('div');
+  fallback.className = 'view';
+  const box = document.createElement('section');
+  box.className = 'empty-card';
+  const h1 = document.createElement('h1');
+  h1.textContent = t('error.title');
+  const p = document.createElement('p');
+  p.textContent = t('error.body');
+  const a = document.createElement('a');
+  a.className = 'btn btn-primary';
+  a.href = '#/home';
+  a.textContent = t('error.home');
+  box.append(h1, p, a);
+  fallback.appendChild(box);
+  mainRoot.appendChild(fallback);
+}
+
+async function renderRoute(): Promise<void> {
   const seq = ++renderSeq;
   closeAllModals();
   if (currentView?.cleanup) {
@@ -65,25 +99,10 @@ function renderRoute(): void {
   const route = parseHash(window.location.hash);
   let created: { view: View; title: string };
   try {
-    created = createView(route);
+    created = await createView(route);
   } catch (error) {
     console.error('화면을 그리지 못했어요.', error);
-    mainRoot.replaceChildren();
-    const fallback = document.createElement('div');
-    fallback.className = 'view';
-    const box = document.createElement('section');
-    box.className = 'empty-card';
-    const h1 = document.createElement('h1');
-    h1.textContent = '화면을 불러오지 못했어요';
-    const p = document.createElement('p');
-    p.textContent = '잠시 뒤 다시 시도하거나 홈으로 돌아가 주세요.';
-    const a = document.createElement('a');
-    a.className = 'btn btn-primary';
-    a.href = '#/home';
-    a.textContent = '홈으로';
-    box.append(h1, p, a);
-    fallback.appendChild(box);
-    mainRoot.appendChild(fallback);
+    if (seq === renderSeq) showFallback();
     return;
   }
 
@@ -126,5 +145,7 @@ void registerServiceWorker();
 store.init();
 setupSkipLink();
 setupOfflineBanner();
-window.addEventListener('hashchange', renderRoute);
-renderRoute();
+window.addEventListener('hashchange', () => {
+  void renderRoute();
+});
+void renderRoute();

@@ -157,6 +157,14 @@ ffmpeg -y -i normalized.wav -c:a libopus -b:a 48k -vbr off -ac 1 -application au
 - 테마 팩 우표첩은 기본 우표첩과 다른 localStorage 키(`sound-postcards:v1:collection:<packId>`)에 저장되고, 라이선스·검증 규칙(길이·라이선스·예시 표시·금칙어·오디오 용량)은 기본 팩과 같습니다.
 - 예시 음원은 `scripts/generate-theme-audio.mjs`가 합성하며, 실제 현장음으로 교체할 때도 위와 같은 라이선스·검수 절차를 그대로 적용합니다.
 
+### 영어 번역 (v0.3.0)
+
+- 우표를 추가·수정하면 `src/data/stamp-translations.ts`의 `STAMP_TRANSLATIONS_EN`에 같은 ID로 `title`·`hint`·`description`·`listeningPoint` 네 필드의 영어 번역을 넣습니다. 제목은 예시 팩에서 `"Sample · …"`로 시작합니다.
+- 새 나라·도시 이름 조각이 생기면 같은 파일의 `PLACE_EN`에 영문 표기를 추가합니다. `country`·`city`는 `" · "`로 이어 적고, 조각마다 `PLACE_EN` 항목이 있어야 합니다.
+- 태그는 데이터의 한국어 표준값을 그대로 두고 `src/i18n/content.ts`의 `STAMP_TAG_EN`(우표 태그)·`MY_TAG_KEYS`(내 우표 태그)에서 화면 표기만 바꿉니다. 새 태그를 추가하면 두 곳의 영어 이름도 함께 넣습니다.
+- `npm test`의 `tests/unit/i18n.test.ts`가 5개 팩 78개 우표의 번역 누락·위치 이름 조각 누락·한국어 잔존 여부를 검사합니다.
+- 화면에 새 문구를 넣을 때는 `src/i18n/index.ts`의 `ko`에 키를 추가하고 `en`에 같은 키의 영어 문구를 넣습니다(타입이 누락을 잡습니다). 교사용 수업 카드·활동지는 `src/data/teacher-content.ts`, 도움말은 `src/data/help-content.ts`, 업데이트 내역은 `src/data/updates.ts`의 `itemsEn`에 언어별로 적습니다.
+
 ### 문장 작성 팁
 
 - **힌트**: 듣기 전 상상할 수 있는 감각 단어로 씁니다. "물결이 규칙적으로 부딪히는 소리"처럼요. 정답 권역·국가 이름은 넣지 않습니다.
@@ -220,6 +228,7 @@ npm run test:e2e
 3. `src/data/waveforms.ts`의 파형 피크를 실제 파일에 맞게 갱신합니다.
 4. `public/audio/LICENSE.md`를 실제 출처 표로 다시 작성합니다.
 5. 화면의 `예시 소리` 배지는 `isSample` 값에 따라 자동으로 사라집니다. 라이선스 화면의 예시 팩 안내 배너도 `pack.isSample`로 자동으로 숨겨집니다. 테마 팩(`src/data/theme-packs.ts`)도 같은 방식으로 교체하고 `npm run license:generate`로 `LICENSE.md`를 다시 만드세요.
+   - 실제 현장음 제목·해설로 바꿀 때 `src/data/stamp-translations.ts`의 영어 번역과 `PLACE_EN`(실제 국가·도시 영문 표기), `README`·`docs/UPDATELOG.md` 등 안내 문구의 ‘합성 예시’ 표현도 함께 고칩니다. 예시 접두사 `"Sample · "` 검사는 예시 팩에만 해당합니다.
 6. 앱 버전과 `docs/UPDATELOG.md`·`CHANGELOG.md`를 갱신하고, 배포 후 실제 기기에서 10초 클립 품질·볼륨·갑작스러운 큰 소리가 없는지 확인합니다.
 
 ---
@@ -234,3 +243,4 @@ npm run test:e2e
 - [ ] `public/audio/LICENSE.md`를 갱신했다
 - [ ] `npm run validate:stamps && npm run typecheck && npm test && npm run build`가 통과한다 (E2E 포함)
 - [ ] 화면에 `예시 소리` 배지(예시 팩) 또는 실제 출처 표기가 올바로 보인다
+- [ ] `STAMP_TRANSLATIONS_EN`·`PLACE_EN`에 새 우표·위치의 영어 번역이 있고, `tests/unit/i18n.test.ts`가 통과한다
