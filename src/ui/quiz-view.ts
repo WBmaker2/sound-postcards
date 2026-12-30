@@ -17,9 +17,10 @@ import { store } from '../app/store';
 import { showToast } from '../app/toast';
 import type { View } from '../app/view';
 import { stampsPack } from '../data/stamps-pack';
+import { getPackById, MAIN_PACK_ID } from '../data/theme-packs';
 import { checkGuess } from '../domain/quiz';
 import { getRegion } from '../domain/regions';
-import type { RegionId } from '../domain/types';
+import type { RegionId, StampPack } from '../domain/types';
 import { el, icon } from './dom';
 import { createExplanationCard } from './explanation-card';
 import { formatKoreanDate } from './home';
@@ -39,17 +40,26 @@ interface BuiltPhase {
 
 export function renderQuizView(params: URLSearchParams): View {
   const mode: QuizMode = params.get('mode') === 'today' ? 'today' : 'trip';
+  const requestedPack = getPackById(params.get('pack'));
+  // 오늘의 우표는 언제나 기본(세계) 팩에서 고른다. 테마 팩은 여행 모드에서만 쓴다.
+  const pack: StampPack = mode === 'today' ? stampsPack : requestedPack;
   let session: QuizSession;
   if (mode === 'trip') {
     const existing = getCurrentSession();
-    if (existing && existing.mode === 'trip' && !existing.finished && existing.index < existing.steps.length) {
+    if (
+      existing &&
+      existing.mode === 'trip' &&
+      existing.packId === pack.packId &&
+      !existing.finished &&
+      existing.index < existing.steps.length
+    ) {
       session = existing;
     } else {
-      session = beginSession('trip', stampsPack, store.state.collection);
+      session = beginSession('trip', pack, store.collectionFor(pack.packId));
       setCurrentSession(session);
     }
   } else {
-    session = beginSession('today', stampsPack, store.state.collection);
+    session = beginSession('today', stampsPack, store.collectionFor(MAIN_PACK_ID));
     setCurrentSession(session);
   }
 
@@ -71,9 +81,10 @@ export function renderQuizView(params: URLSearchParams): View {
 
   function header(): HTMLElement {
     const isToday = session.mode === 'today';
+    const tripName = pack.packId === MAIN_PACK_ID ? '세계 소리 여행' : pack.title;
     const titleText = isToday
       ? `오늘의 소리 우표 · ${koreanDateFromString(session.dateStr)}`
-      : `세계 소리 여행 · ${session.index + 1} / ${session.steps.length}`;
+      : `${tripName} · ${session.index + 1} / ${session.steps.length}`;
     const backButton = el(
       'button',
       { type: 'button', class: 'topbar-back', 'data-testid': 'quiz-back', onclick: () => void handleBack() },
@@ -147,7 +158,7 @@ export function renderQuizView(params: URLSearchParams): View {
     if (step.phase !== 'quiz') return;
     const correct = checkGuess(step.stamp, regionId);
     stopClip();
-    const isNew = store.addToCollection(step.stamp.id);
+    const isNew = store.addStampToPack(pack.packId, step.stamp.id);
     markStepExplained(session, step, {
       selected: regionId,
       answered: true,
@@ -162,7 +173,7 @@ export function renderQuizView(params: URLSearchParams): View {
   function skipQuestion(step: StepState): void {
     if (step.phase !== 'quiz') return;
     stopClip();
-    const isNew = store.addToCollection(step.stamp.id);
+    const isNew = store.addStampToPack(pack.packId, step.stamp.id);
     markStepExplained(session, step, {
       selected: null,
       answered: false,
@@ -175,8 +186,8 @@ export function renderQuizView(params: URLSearchParams): View {
   }
 
   function handleNext(): void {
-    const total = store.totalCollected();
-    showToast(`우표첩에 붙였어요! (${total} / 30)`, 'success', 2400);
+    const total = store.totalCollectedInPack(pack);
+    showToast(`우표첩에 붙였어요! (${total} / ${pack.stamps.length})`, 'success', 2400);
     if (session.mode === 'trip') {
       const { finished } = advanceSession(session);
       if (finished) {
@@ -418,10 +429,10 @@ export function renderQuizView(params: URLSearchParams): View {
       ),
     );
 
-    const total = store.totalCollected();
+    const total = store.totalCollectedInPack(pack);
     const collectedNote = step.collectedNew
-      ? `우표첩에 새로 붙였어요. (${total} / 30)`
-      : `이미 우표첩에 있던 우표예요. (${total} / 30)`;
+      ? `우표첩에 새로 붙였어요. (${total} / ${pack.stamps.length})`
+      : `이미 우표첩에 있던 우표예요. (${total} / ${pack.stamps.length})`;
 
     const isTrip = session.mode === 'trip';
     const isLast = session.index >= session.steps.length - 1;

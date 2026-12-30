@@ -2,12 +2,12 @@ import { confirmModal } from '../app/modal';
 import { store } from '../app/store';
 import { showToast } from '../app/toast';
 import type { View } from '../app/view';
-import { stampsPack } from '../data/stamps-pack';
+import { getPackById, MAIN_PACK_ID, packDisplayName } from '../data/theme-packs';
 import { getRegion, REGIONS } from '../domain/regions';
-import type { RegionId, SoundStamp } from '../domain/types';
+import type { RegionId, SoundStamp, StampPack } from '../domain/types';
 import { el, icon } from './dom';
 import { openStampDetailModal } from './modals';
-import { createOfflinePackPanel } from './offline-pack';
+import { createOfflinePackPanel, type OfflinePackPanelController } from './offline-pack';
 import { createRegionMap } from './region-map';
 import { regionSwatch } from './region-ui';
 
@@ -58,7 +58,12 @@ function buildStampSlot(stamp: SoundStamp, collected: boolean): HTMLElement {
   );
 }
 
-export function renderAlbumView(): View {
+export function renderAlbumView(params: URLSearchParams = new URLSearchParams()): View {
+  const pack: StampPack = getPackById(params.get('pack'));
+  const isMain = pack.packId === MAIN_PACK_ID;
+  const maxCount = pack.stamps.length;
+  const packRegions = REGIONS.filter((region) => pack.stamps.some((stamp) => stamp.region === region.id));
+
   const root = el('div', { class: 'view view-album' });
   const container = el('div', { class: 'container album-container' });
   root.appendChild(container);
@@ -71,7 +76,12 @@ export function renderAlbumView(): View {
     'header',
     { class: 'topbar' },
     el('a', { class: 'topbar-back', href: '#/home' }, icon('back', 20), el('span', {}, '홈')),
-    el('div', { class: 'topbar-title-wrap' }, el('h1', { class: 'topbar-title' }, '우표첩')),
+    el(
+      'div',
+      { class: 'topbar-title-wrap' },
+      el('h1', { class: 'topbar-title' }, isMain ? '우표첩' : pack.title),
+      isMain ? null : el('span', { class: 'topbar-note topbar-subnote' }, '테마 소리 팩 우표첩'),
+    ),
     progressSpan,
   );
 
@@ -84,7 +94,7 @@ export function renderAlbumView(): View {
     el(
       'div',
       { class: 'album-summary-copy' },
-      el('p', { class: 'eyebrow' }, '해설을 본 우표가 한 장씩 붙어요'),
+      el('p', { class: 'eyebrow' }, isMain ? '해설을 본 우표가 한 장씩 붙어요' : `${packDisplayName(pack)} · 해설을 본 우표가 한 장씩 붙어요`),
       summaryBig,
       summaryText,
     ),
@@ -127,12 +137,15 @@ export function renderAlbumView(): View {
     filtersWrap.appendChild(button);
   };
   addFilterButton('all', '전체', null);
-  for (const region of REGIONS) {
+  for (const region of packRegions) {
     addFilterButton(region.id, region.label, regionSwatch(region.id));
   }
 
   // ── 우표 그리드 ─────────────────────────────────────────
-  const gridWrap = el('div', { class: 'album-grid', 'data-testid': 'album-grid' });
+  const gridWrap = el('div', {
+    class: `album-grid${isMain ? '' : ' is-theme'}`,
+    'data-testid': 'album-grid',
+  });
 
   // ── 아래쪽 관리 ─────────────────────────────────────────
   const myCountSpan = el('span');
@@ -143,7 +156,9 @@ export function renderAlbumView(): View {
     el('span', {}, '내 우표 보기 '),
     myCountSpan,
   );
-  const offlinePanel = createOfflinePackPanel({ compact: true, testIdPrefix: 'album-offline' });
+  const offlinePanel: OfflinePackPanelController | null = isMain
+    ? createOfflinePackPanel({ compact: true, testIdPrefix: 'album-offline' })
+    : null;
   const resetButton = el(
     'button',
     {
@@ -159,39 +174,46 @@ export function renderAlbumView(): View {
     'section',
     { class: 'album-actions', 'aria-label': '우표첩 관리와 오프라인 저장' },
     el('div', { class: 'album-actions-row' }, myLink, resetButton),
-    offlinePanel.element,
-    el(
-      'p',
-      { class: 'album-reset-note' },
-      '‘우표첩 초기화’는 모은 우표만 지워요. 내 우표(녹음)와 설정은 그대로 남아요.',
-    ),
+    offlinePanel ? offlinePanel.element : null,
+    isMain
+      ? el(
+          'p',
+          { class: 'album-reset-note' },
+          '‘우표첩 초기화’는 기본 팩에서 모은 우표만 지워요. 테마 팩 우표첩·내 우표(녹음)·설정은 그대로 남아요.',
+        )
+      : el(
+          'p',
+          { class: 'album-reset-note', 'data-testid': 'theme-offline-note' },
+          '이 테마 팩의 소리는 한 번 들으면 이 기기에 자동으로 저장돼요. 기본 팩 30개는 설정에서 ‘오프라인 소리 팩 저장’으로 한 번에 받을 수 있어요.',
+        ),
   );
 
   container.append(topbar, summary, filtersWrap, gridWrap, actions);
 
   function paintSummary(): void {
-    const total = store.totalCollected();
-    const all = stampsPack.stamps.length;
-    progressSpan.textContent = `${total} / ${all}`;
-    summaryBig.textContent = `${total} / ${all}`;
+    const total = store.totalCollectedInPack(pack);
+    progressSpan.textContent = `${total} / ${maxCount}`;
+    summaryBig.textContent = `${total} / ${maxCount}`;
     if (total === 0) {
-      summaryText.textContent = '아직 모은 우표가 없어요. 세계 소리 여행에서 첫 우표를 붙여 보세요.';
-    } else if (total >= all) {
-      summaryText.textContent = '30칸을 모두 채웠어요! 모은 우표를 눌러 언제든 다시 들을 수 있어요.';
+      summaryText.textContent = isMain
+        ? '아직 모은 우표가 없어요. 세계 소리 여행에서 첫 우표를 붙여 보세요.'
+        : `아직 모은 우표가 없어요. ${pack.title} 여행을 시작해 첫 우표를 붙여 보세요.`;
+    } else if (total >= maxCount) {
+      summaryText.textContent = `${maxCount}칸을 모두 채웠어요! 모은 우표를 눌러 언제든 다시 들을 수 있어요.`;
     } else {
-      summaryText.textContent = `우표 ${total}개를 모았어요. 남은 ${all - total}칸도 하나씩 채워 보세요.`;
+      summaryText.textContent = `우표 ${total}개를 모았어요. 남은 ${maxCount - total}칸도 하나씩 채워 보세요.`;
     }
   }
 
   function paintFilters(): void {
-    const progress = store.regionProgress();
-    const total = store.totalCollected();
+    const progress = store.regionProgressForPack(pack);
+    const total = store.totalCollectedInPack(pack);
     for (const item of filterButtons) {
       const active = item.id === filter;
       item.button.classList.toggle('is-active', active);
       item.button.setAttribute('aria-pressed', String(active));
       if (item.id === 'all') {
-        item.count.textContent = `${total} / 30`;
+        item.count.textContent = `${total} / ${maxCount}`;
       } else {
         const counts = progress[item.id];
         item.count.textContent = `${counts.collected} / ${counts.total}`;
@@ -201,14 +223,14 @@ export function renderAlbumView(): View {
 
   function paintGrid(): void {
     gridWrap.replaceChildren();
-    const progress = store.regionProgress();
-    const regions = filter === 'all' ? REGIONS : REGIONS.filter((region) => region.id === filter);
+    const progress = store.regionProgressForPack(pack);
+    const regions = filter === 'all' ? packRegions : packRegions.filter((region) => region.id === filter);
     for (const region of regions) {
-      const inRegion = stampsPack.stamps.filter((stamp) => stamp.region === region.id);
+      const inRegion = pack.stamps.filter((stamp) => stamp.region === region.id);
       const counts = progress[region.id];
       const grid = el('div', { class: 'stamp-grid' });
       for (const stamp of inRegion) {
-        grid.appendChild(buildStampSlot(stamp, store.hasCollected(stamp.id)));
+        grid.appendChild(buildStampSlot(stamp, store.hasCollectedInPack(pack.packId, stamp.id)));
       }
       gridWrap.appendChild(
         el(
@@ -248,21 +270,23 @@ export function renderAlbumView(): View {
   }
 
   async function handleReset(): Promise<void> {
-    const total = store.totalCollected();
+    const total = store.totalCollectedInPack(pack);
     if (total === 0) {
       showToast('초기화할 우표가 없어요.');
       return;
     }
     const confirmed = await confirmModal({
-      title: '우표첩을 초기화할까요?',
-      body: `모은 우표 ${total}개를 모두 지울까요? 내 우표(녹음)와 설정은 그대로 남아요. 이 작업은 되돌릴 수 없어요.`,
-      confirmLabel: '우표첩 비우기',
+      title: isMain ? '우표첩을 초기화할까요?' : `${pack.title} 우표를 초기화할까요?`,
+      body: isMain
+        ? `모은 우표 ${total}개를 모두 지울까요? 내 우표(녹음)와 설정은 그대로 남아요. 이 작업은 되돌릴 수 없어요.`
+        : `이 테마 팩에서 모은 우표 ${total}개를 모두 지울까요? 다른 우표첩과 내 우표(녹음), 설정은 그대로 남아요. 이 작업은 되돌릴 수 없어요.`,
+      confirmLabel: isMain ? '우표첩 비우기' : '테마 우표 비우기',
       cancelLabel: '취소',
       danger: true,
       testId: 'album-reset',
     });
     if (!confirmed) return;
-    store.clearCollection();
+    store.clearPackCollection(pack.packId);
     paintAll();
     showToast('우표첩을 비웠어요. 내 우표와 설정은 그대로예요.', 'success');
   }
@@ -271,13 +295,13 @@ export function renderAlbumView(): View {
   const unsubscribe = store.subscribe(() => {
     myCountSpan.textContent = `(${store.state.mySounds.length})`;
   });
-  void offlinePanel.refreshStatus();
+  if (offlinePanel) void offlinePanel.refreshStatus();
 
   return {
     el: root,
     cleanup() {
       unsubscribe();
-      offlinePanel.destroy();
+      offlinePanel?.destroy();
     },
   };
 }

@@ -89,6 +89,17 @@ export function icon(name: IconName, size = 20, className = 'icon'): SVGSVGEleme
     headphones: '<path d="M4.5 14v-2a7.5 7.5 0 0 1 15 0v2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><rect x="3.5" y="13" width="4" height="6.2" rx="1.8" fill="currentColor"/><rect x="16.5" y="13" width="4" height="6.2" rx="1.8" fill="currentColor"/>',
     textMode: '<path d="M5 6h14M12 6v12M9 18h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
     pause: '<rect x="6.5" y="5.5" width="4" height="13" rx="1.4" fill="currentColor"/><rect x="13.5" y="5.5" width="4" height="13" rx="1.4" fill="currentColor"/>',
+    waves:
+      '<path d="M2.5 8c2.2-2 4.4-2 6.6 0s4.4 2 6.6 0 4.4-2 6.6 0M2.5 12.5c2.2-2 4.4-2 6.6 0s4.4 2 6.6 0 4.4-2 6.6 0M2.5 17c2.2-2 4.4-2 6.6 0s4.4 2 6.6 0 4.4-2 6.6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    leaf: '<path d="M5 19c0-8 4.5-13 14-14 1 9-4 14-11.5 14M5 19c2.5-4.5 5.5-7 9-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    city: '<path d="M4 20V9l5-3v14M9 20V4l6 3v13M15 20v-8l5 2v6M3 20h18M11.5 8.5h1M11.5 12h1M11.5 15.5h1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    music:
+      '<path d="M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    calendar:
+      '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 3v3.5M16 3v3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    card: '<rect x="4" y="5" width="16" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.5" fill="currentColor"/><path d="M5.5 17l4.5-4.5 3 3 2.2-2.2 3.3 3.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    print:
+      '<path d="M7 8V4h10v4M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v6H7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   };
   const svg = svgEl('svg', {
     viewBox: '0 0 24 24',
@@ -122,4 +133,11 @@ export type IconName =
   | 'history'
   | 'headphones'
   | 'textMode'
-  | 'pause';
+  | 'pause'
+  | 'waves'
+  | 'leaf'
+  | 'city'
+  | 'music'
+  | 'calendar'
+  | 'card'
+  | 'print';

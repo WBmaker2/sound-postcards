@@ -1,24 +1,37 @@
 import { setPlayerVolume } from '../audio/player';
+import { MAIN_PACK_ID, THEME_PACKS } from '../data/theme-packs';
 import { stampsPack } from '../data/stamps-pack';
 import { addStamp, emptyCollection, regionProgress, totalCollected, type RegionProgress } from '../domain/collection';
+import { buildNote, emptyNote, normalizeNotesMap, type ListenNote, type ListenNotesMap } from '../domain/notes';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../domain/settings';
 import { sortMySounds } from '../domain/my-sounds';
-import type { Collection, MySoundMeta, MySoundRecord, Settings } from '../domain/types';
+import type { Collection, MySoundMeta, MySoundRecord, Settings, StampPack } from '../domain/types';
 import { createMySoundsStore, type MySoundsStore } from '../storage/idb';
 import {
+  STORAGE_KEYS,
+  collectionKey,
   getLocalStorage,
   loadCollection,
+  loadCollectionAt,
   loadPackCacheState,
   loadSettings,
+  readJson,
   saveCollection,
+  saveCollectionAt,
   savePackCacheState,
   saveSettings,
+  writeJson,
   type KeyValueStore,
 } from '../storage/local';
 
 export interface AppState {
   settings: Settings;
+  /** 기본(세계) 팩의 우표첩 */
   collection: Collection;
+  /** 테마 팩별 우표첩 (packId → Collection) */
+  themeCollections: Record<string, Collection>;
+  /** 우표별 소리 감상 노트 (stampId → ListenNote), 기기 전용 */
+  notes: ListenNotesMap;
   mySounds: MySoundRecord[];
   idbAvailable: boolean;
   mySoundsLoaded: boolean;
@@ -30,6 +43,8 @@ type StoreListener = (state: AppState) => void;
 const state: AppState = {
   settings: { ...DEFAULT_SETTINGS },
   collection: emptyCollection(),
+  themeCollections: {},
+  notes: {},
   mySounds: [],
   idbAvailable: true,
   mySoundsLoaded: false,
@@ -92,6 +107,15 @@ function notifyAfterIdbChange(): void {
   notify();
 }
 
+function collectionForPack(packId: string): Collection {
+  if (packId === MAIN_PACK_ID) return state.collection;
+  return state.themeCollections[packId] ?? emptyCollection();
+}
+
+function packOf(packId: string): StampPack {
+  return THEME_PACKS.find((pack) => pack.packId === packId) ?? stampsPack;
+}
+
 export const store = {
   get state(): AppState {
     return state;
@@ -105,6 +129,15 @@ export const store = {
       storage,
       stampsPack.stamps.map((stamp) => stamp.id),
     );
+    state.themeCollections = {};
+    for (const pack of THEME_PACKS) {
+      state.themeCollections[pack.packId] = loadCollectionAt(
+        storage,
+        collectionKey(pack.packId, MAIN_PACK_ID),
+        pack.stamps.map((stamp) => stamp.id),
+      );
+    }
+    state.notes = normalizeNotesMap(readJson(storage, STORAGE_KEYS.notes));
     const cached = loadPackCacheState(storage);
     state.packCacheCount = cached ? Math.min(stampsPack.stamps.length, cached.savedCount) : null;
     applyDocumentSettings();
@@ -144,7 +177,7 @@ export const store = {
     notify();
   },
 
-  // ── 우표첩(수집) ─────────────────────────────────────────
+  // ── 우표첩(수집) — 기본 팩 ──────────────────────────────
   addToCollection(stampId: string, now: number = Date.now()): boolean {
     const before = state.collection.stampIds.length;
     const next = addStamp(state.collection, stampId, now);
@@ -171,6 +204,64 @@ export const store = {
 
   regionProgress(): RegionProgress {
     return regionProgress(state.collection, stampsPack.stamps);
+  },
+
+  // ── 우표첩(수집) — 팩 공통(기본 + 테마) ─────────────────
+  collectionFor(packId: string): Collection {
+    return collectionForPack(packId);
+  },
+
+  hasCollectedInPack(packId: string, stampId: string): boolean {
+    return collectionForPack(packId).stampIds.includes(stampId);
+  },
+
+  addStampToPack(packId: string, stampId: string, now: number = Date.now()): boolean {
+    if (packId === MAIN_PACK_ID) return store.addToCollection(stampId, now);
+    const current = state.themeCollections[packId] ?? emptyCollection();
+    const next = addStamp(current, stampId, now);
+    if (next === current) return false;
+    state.themeCollections = { ...state.themeCollections, [packId]: next };
+    saveCollectionAt(storage, collectionKey(packId, MAIN_PACK_ID), next);
+    notify();
+    return true;
+  },
+
+  clearPackCollection(packId: string): void {
+    if (packId === MAIN_PACK_ID) {
+      store.clearCollection();
+      return;
+    }
+    const empty = emptyCollection();
+    state.themeCollections = { ...state.themeCollections, [packId]: empty };
+    saveCollectionAt(storage, collectionKey(packId, MAIN_PACK_ID), empty);
+    notify();
+  },
+
+  totalCollectedInPack(pack: StampPack): number {
+    return totalCollected(collectionForPack(pack.packId), pack.stamps);
+  },
+
+  regionProgressForPack(pack: StampPack): RegionProgress {
+    return regionProgress(collectionForPack(pack.packId), pack.stamps);
+  },
+
+  // ── 소리 감상 노트 (기기 전용) ──────────────────────────
+  getNote(stampId: string): ListenNote {
+    const note = state.notes[stampId];
+    return note ? { elements: [...note.elements] as [string, string, string], scene: note.scene, updatedAt: note.updatedAt } : emptyNote();
+  },
+
+  saveNote(stampId: string, input: { elements?: unknown; scene?: unknown }): ListenNote {
+    const note = buildNote(input);
+    const next = { ...state.notes };
+    // 빈 노트는 저장하지 않는다 (노트를 모두 지우면 항목 제거)
+    const isEmpty = note.elements.every((text) => text.length === 0) && note.scene.length === 0;
+    if (isEmpty) delete next[stampId];
+    else next[stampId] = note;
+    state.notes = next;
+    writeJson(storage, STORAGE_KEYS.notes, state.notes);
+    notify();
+    return note;
   },
 
   // ── 오프라인 소리 팩 상태 ────────────────────────────────
@@ -238,3 +329,8 @@ export const store = {
     notify();
   },
 };
+
+// packOf는 테마 팩을 찾을 때 쓴다 (다른 모듈에서도 쓸 수 있게 참조 유지)
+export function themePackOf(packId: string): StampPack {
+  return packOf(packId);
+}

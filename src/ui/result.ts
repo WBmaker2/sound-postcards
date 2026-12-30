@@ -4,13 +4,15 @@ import {
   clearCurrentSession,
   getCurrentSession,
   setCurrentSession,
+  type StepState,
 } from '../app/session';
 import { store } from '../app/store';
 import type { View } from '../app/view';
 import { stampsPack } from '../data/stamps-pack';
-import type { StepState } from '../app/session';
-import { openStampDetailModal } from './modals';
+import { getPackById, MAIN_PACK_ID } from '../data/theme-packs';
+import type { StampPack } from '../domain/types';
 import { el, icon } from './dom';
+import { openStampDetailModal } from './modals';
 import { regionBadge } from './region-ui';
 
 function resultTopbar(title: string): HTMLElement {
@@ -42,6 +44,14 @@ function stepStatus(step: StepState): { label: string; variant: 'correct' | 'wro
   return { label: '건너뛰고 해설로 배웠어요', variant: 'skipped' };
 }
 
+function albumHashForPack(pack: StampPack): string {
+  return pack.packId === MAIN_PACK_ID ? '#/album' : `#/album?pack=${pack.packId}`;
+}
+
+function quizHashForPack(pack: StampPack): string {
+  return pack.packId === MAIN_PACK_ID ? '#/quiz?mode=trip' : `#/quiz?mode=trip&pack=${pack.packId}`;
+}
+
 export function renderResultView(): View {
   const session = getCurrentSession();
   const root = el('div', { class: 'view view-result' });
@@ -69,7 +79,7 @@ export function renderResultView(): View {
               class: 'btn btn-primary btn-lg btn-pulse',
               'data-testid': 'result-new-trip',
               onclick: () => {
-                const next = beginSession('trip', stampsPack, store.state.collection);
+                const next = beginSession('trip', stampsPack, store.collectionFor(MAIN_PACK_ID));
                 setCurrentSession(next);
                 navigate('#/quiz?mode=trip');
               },
@@ -84,7 +94,9 @@ export function renderResultView(): View {
     return { el: root };
   }
 
-  container.appendChild(resultTopbar('세계 소리 여행 결과'));
+  const pack = getPackById(session.packId);
+  const isMain = pack.packId === MAIN_PACK_ID;
+  container.appendChild(resultTopbar(isMain ? '세계 소리 여행 결과' : `${pack.title} 결과`));
 
   const total = session.steps.length;
   const correct = session.totalCorrect;
@@ -95,7 +107,7 @@ export function renderResultView(): View {
   const summary = el(
     'section',
     { class: 'result-hero', 'aria-labelledby': 'result-heading' },
-    el('p', { class: 'eyebrow' }, '세계 소리 여행을 마쳤어요'),
+    el('p', { class: 'eyebrow' }, isMain ? '세계 소리 여행을 마쳤어요' : `${pack.title} 여행을 마쳤어요`),
     el(
       'h2',
       { id: 'result-heading', class: 'result-heading' },
@@ -154,13 +166,17 @@ export function renderResultView(): View {
     );
   });
 
-  // 남은 우표 안내
-  const collected = store.totalCollected();
-  const remaining = stampsPack.stamps.length - collected;
+  // 팩별 남은 우표 안내
+  const collected = store.totalCollectedInPack(pack);
+  const remaining = pack.stamps.length - collected;
   const nextLine =
     remaining > 0
-      ? `우표첩에는 아직 ${remaining}칸이 비어 있어요. 다음 여행에서 더 채워 볼까요?`
-      : '우표첩 30칸을 모두 채웠어요! 언제든 다시 들으며 추리해도 좋아요.';
+      ? isMain
+        ? `우표첩에는 아직 ${remaining}칸이 비어 있어요. 다음 여행에서 더 채워 볼까요?`
+        : `‘${pack.title}’ 우표첩에는 아직 ${remaining}칸이 비어 있어요.`
+      : isMain
+        ? '우표첩 30칸을 모두 채웠어요! 언제든 다시 들으며 추리해도 좋아요.'
+        : `‘${pack.title}’ 12칸을 모두 채웠어요! 언제든 다시 들으며 추리해도 좋아요.`;
 
   const actions = el(
     'div',
@@ -173,10 +189,10 @@ export function renderResultView(): View {
         'data-testid': 'result-to-album',
         onclick: () => {
           clearCurrentSession();
-          navigate('#/album');
+          navigate(albumHashForPack(pack));
         },
       },
-      '우표첩 보기',
+      isMain ? '우표첩 보기' : `${pack.title} 우표첩 보기`,
       icon('arrow', 20),
     ),
     el(
@@ -186,9 +202,9 @@ export function renderResultView(): View {
         class: 'btn btn-secondary btn-lg',
         'data-testid': 'result-new-trip',
         onclick: () => {
-          const next = beginSession('trip', stampsPack, store.state.collection);
+          const next = beginSession('trip', pack, store.collectionFor(pack.packId));
           setCurrentSession(next);
-          navigate('#/quiz?mode=trip');
+          navigate(quizHashForPack(pack));
         },
       },
       '다시 여행하기',
@@ -213,7 +229,7 @@ export function renderResultView(): View {
       'div',
       { class: 'result-body' },
       summary,
-      el('p', { class: 'result-next-line' }, nextLine),
+      el('p', { class: 'result-next-line', 'data-testid': 'result-next-line' }, nextLine),
       list,
       actions,
       el(

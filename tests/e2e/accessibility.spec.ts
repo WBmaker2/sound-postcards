@@ -162,6 +162,22 @@ test.describe('접근성 자동 점검', () => {
     await page.goto('/#/result');
     await expect(page.getByTestId('result-empty')).toBeVisible();
     await expectNoIssues(page, '빈 결과 화면');
+
+    await page.goto('/#/teacher');
+    await expect(page.getByTestId('worksheet')).toBeVisible();
+    await expectNoIssues(page, '교사용 수업 카드');
+
+    await page.goto('/#/calendar');
+    await expect(page.getByTestId('calendar-month')).toBeVisible();
+    await expectNoIssues(page, '내 우표 달력');
+
+    await page.goto('/#/album?pack=theme-forest-v1');
+    await expect(page.getByTestId('album-progress')).toHaveText('0 / 12');
+    await expectNoIssues(page, '테마 우표첩');
+
+    await page.goto('/#/licenses?pack=theme-city-v1');
+    await expect(page.getByTestId('license-row')).toHaveCount(12);
+    await expectNoIssues(page, '테마 팩 라이선스');
   });
 
   test('모달은 포커스를 가두고, Esc로 닫으면 연 버튼으로 포커스를 돌려준다', async ({ page }) => {

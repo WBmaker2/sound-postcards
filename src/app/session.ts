@@ -20,6 +20,8 @@ export interface StepState {
 
 export interface QuizSession {
   mode: QuizMode;
+  /** 이 세션이 쓰는 우표 팩 ID (오늘의 우표는 기본 팩) */
+  packId: string;
   dateStr: string;
   seed: number;
   stamps: SoundStamp[];
@@ -76,6 +78,7 @@ export function beginSession(
     const seed = seedFromString(`today:${dateStr}`);
     const session: QuizSession = {
       mode,
+      packId: pack.packId,
       dateStr,
       seed,
       stamps: [stamp],
@@ -93,6 +96,7 @@ export function beginSession(
   const steps = stamps.map((stamp, index) => createStep(stamp, pack, choiceSeedFor(seed, index)));
   return {
     mode,
+    packId: pack.packId,
     dateStr,
     seed,
     stamps,

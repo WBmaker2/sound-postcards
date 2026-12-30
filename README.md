@@ -5,8 +5,10 @@
 - 배포 주소: https://wbmaker2.github.io/sound-postcards/ (GitHub Pages)
 - 정적 웹 앱(PWA) · Vite + TypeScript + Vanilla CSS · 서버·계정·API·AI 없음
 - 실행 중 외부 라이브러리·외부 요청 0건 (시스템 글꼴, 자체 제작 SVG 지도·아이콘)
-- 내장 우표 30개: 6개 권역 × 5개 (현재는 **개발용 합성 예시 팩**, 모든 카드에 `예시 소리` 배지, CC0-1.0)
-- 내 10초 소리 녹음은 IndexedDB에만 저장하며 어디에도 전송하지 않습니다.
+- 내장 우표 **78개 · 5개 팩**: 기본 팩 30개(6개 권역 × 5개) + 테마 소리 팩 4종(바다 소리 12 · 숲과 새 12 · 도시의 하루 12 · 축제와 음악 12, 각 12개)
+  - 모두 **개발용 합성 예시 팩**이며 모든 카드에 `예시 소리` 배지, CC0-1.0
+- 내 10초 소리 녹음·감상 노트는 IndexedDB·localStorage에만 저장하며 어디에도 전송하지 않습니다.
+- 내 우표를 카드 PNG·학교 소리 포스터 PNG로 저장하고, 날짜별 달력으로 모아 보고, 교사용 40분 수업 카드·인쇄용 활동지를 제공합니다.
 
 ## 빠르게 실행하기
 
@@ -23,12 +25,14 @@ npm run preview      # 빌드 미리보기 (http://127.0.0.1:4173)
 ## 검증과 테스트
 
 ```bash
-npm run validate:stamps   # 우표 30개·라이선스·길이·오디오 파일 검증 (ffprobe가 있으면 실제 길이도 확인)
-npm run typecheck         # TypeScript 검사
-npm test                  # Vitest 단위 테스트 100개
-npm run test:e2e          # Playwright Chromium E2E 20개 (빌드 미리보기 서버 자동 실행)
-npm run verify            # validate:stamps + typecheck + test + build
-npm run audio:generate    # 개발용 합성 예시 음원 30개와 파형 피크 다시 만들기 (ffmpeg libopus 필요)
+npm run validate:stamps           # 5개 팩·우표 78개·라이선스·길이·오디오 파일 검증 (ffprobe가 있으면 실제 길이도 확인)
+npm run typecheck                 # TypeScript 검사
+npm test                          # Vitest 단위 테스트 117개
+npm run test:e2e                  # Playwright Chromium E2E 23개 (빌드 미리보기 서버 자동 실행)
+npm run verify                    # validate:stamps + typecheck + test + build
+npm run audio:generate            # 기본 팩 합성 예시 음원 30개와 파형 피크 다시 만들기 (ffmpeg libopus 필요)
+npm run audio:generate:themes     # 테마 팩 합성 예시 음원 48개와 파형 피크 다시 만들기
+npm run license:generate          # 5개 팩의 public/audio/LICENSE.md 다시 만들기
 ```
 
 E2E는 가짜 마이크 플래그(`--use-fake-device-for-media-stream`)로 녹음 흐름을 검사하고,
@@ -41,6 +45,9 @@ Playwright의 오프라인 모드·서비스 워커·320px 뷰포트·모션 줄
 3. **우표첩** — 해설 카드에 도달한 우표가 자동으로 붙습니다. 정답을 못 맞혀도 우표는 붙어요. 30칸을 권역별로 모아 보세요.
 4. **내 10초 소리 기록** — 주변의 소리를 최대 10초 녹음해 제목·설명·태그·장소 메모를 붙이고 이 기기에만 저장합니다.
 5. **소리를 못 들어도 괜찮아요** — 힌트와 해설, 텍스트 모드로 소리 없이도 추리·수집을 마칠 수 있습니다.
+6. **테마 소리 팩** — 홈의 ‘테마 소리 팩’에서 바다·숲과 새·도시의 하루·축제와 음악을 주제로 12개씩 따로 모을 수 있어요. 기본 우표첩과 저장 공간이 분리되어 있습니다.
+7. **소리 감상 노트** — 해설 카드·우표 상세 창에서 ‘들리는 요소 3가지’와 ‘떠오르는 장면’을 적어 두면 이 기기에만 자동 저장되고, 해설의 ‘들어 볼 점’과 비교할 수 있어요.
+8. **내 소리 카드·달력·교사용 수업 카드** — 내 우표를 우표 모양 카드 PNG나 학교 소리 포스터(최근 5개, A4 가로 비율)로 저장하고, ‘내 우표 달력’에서 날짜별로 다시 듣고, ‘교사용 수업 카드’에서 40분 수업 흐름과 인쇄용 활동지(PDF 저장 포함)를 쓸 수 있어요.
 
 ## 화면
 
@@ -50,9 +57,11 @@ Playwright의 오프라인 모드·서비스 워커·320px 뷰포트·모션 줄
 | `#/quiz?mode=today` | 오늘의 우표 듣기·추리 |
 | `#/quiz?mode=trip` | 세계 소리 여행(5문제) |
 | `#/result` | 여행 결과 요약(메모리 세션, 저장 안 함) |
-| `#/album` | 우표첩(30칸·필터·상세·오프라인 저장·초기화) |
-| `#/my` | 내 10초 소리 기록(녹음·꾸미기·목록) |
-| `#/licenses` | 라이선스·출처 |
+| `#/album` | 우표첩(30칸·필터·상세·오프라인 저장·초기화). `?pack=theme-ocean-v1` 등으로 테마 팩 우표첩(12칸) 열기 |
+| `#/my` | 내 10초 소리 기록(녹음·꾸미기·목록·카드 PNG·학교 소리 포스터) |
+| `#/calendar` | 내 우표 달력(날짜별 기록·월 이동·그날의 소리 재생) |
+| `#/teacher` | 교사용 수업 카드(40분 흐름·배려/안전 안내·인쇄용 활동지) |
+| `#/licenses` | 라이선스·출처(팩 선택, `?pack=...`) |
 | `#/settings` | 설정 |
 
 ## 목소리·개인정보 원칙
@@ -66,7 +75,9 @@ Playwright의 오프라인 모드·서비스 워커·320px 뷰포트·모션 줄
 
 | 저장소 | 내용 |
 | --- | --- |
-| localStorage `sound-postcards:v1:collection` | 우표첩(모은 우표 ID·수집 시각) |
+| localStorage `sound-postcards:v1:collection` | 기본 우표첩(모은 우표 ID·수집 시각) |
+| localStorage `sound-postcards:v1:collection:<packId>` | 테마 팩 우표첩(팩별로 분리: `theme-ocean-v1` 등) |
+| localStorage `sound-postcards:v1:notes` | 소리 감상 노트(우표별 들리는 요소 3가지·떠오르는 장면) — 기기 전용 |
 | localStorage `sound-postcards:v1:settings` | 설정(볼륨·글자 크기·테마·모션 줄이기) |
 | localStorage `sound-postcards:v1:packCacheState` | 오프라인 소리 팩 저장 상태 |
 | IndexedDB `sound-postcards` › `mySounds` | 내 우표(오디오 Blob + 메타, 최대 20개) — 기기 전용 |
@@ -78,21 +89,25 @@ Playwright의 오프라인 모드·서비스 워커·320px 뷰포트·모션 줄
 ```
 ├── index.html
 ├── public/
-│   ├── audio/stamps/*.ogg        # 30개 10초 클립 (개발용 합성 예시)
-│   ├── audio/LICENSE.md          # 음원별 라이선스·출처
+│   ├── audio/stamps/*.ogg        # 78개 10초 클립 (기본 30 + 테마 48, 개발용 합성 예시)
+│   ├── audio/LICENSE.md          # 5개 팩 음원별 라이선스·출처 (license:generate로 생성)
 │   ├── icons/, favicon.svg, manifest.webmanifest
 ├── scripts/
-│   ├── generate-audio.mjs        # 합성 예시 음원 + 파형 피크 생성
+│   ├── generate-audio.mjs        # 기본 팩 합성 예시 음원 30개 + 파형 피크 생성
+│   ├── generate-theme-audio.mjs  # 테마 팩 4종 합성 예시 음원 48개 + 파형 피크 생성
+│   ├── lib/synth.mjs             # 테마 음원 합성 공용 도구
+│   ├── generate-license.mjs      # 5개 팩 LICENSE.md 생성
 │   ├── generate-icons.py         # PWA 아이콘 생성 (개발용)
-│   └── validate-stamps.mjs       # 우표 팩·오디오·LICENSE.md 검증
+│   └── validate-stamps.mjs       # 5개 팩·오디오·LICENSE.md 검증
 ├── src/
 │   ├── main.ts
-│   ├── app/       # store, router, session, modal, offline, toast, view
-│   ├── domain/    # stamps, regions, quiz, collection, my-sounds, settings, types
-│   ├── data/      # stamps-pack, waveforms(자동 생성), map-geometry, updates
+│   ├── app/       # store(팩별 우표첩·노트), router, session, modal, offline, toast, view
+│   ├── domain/    # stamps, regions, quiz, collection, my-sounds, settings, notes, calendar, types
+│   ├── data/      # stamps-pack, theme-packs, waveforms·theme-waveforms(자동 생성), map-geometry, updates
 │   ├── audio/     # player, waveform, recorder
+│   ├── export/    # card.ts (내 소리 카드 PNG·학교 소리 포스터 PNG)
 │   ├── storage/   # local, idb
-│   ├── ui/        # home, quiz-view, result, listen-card, explanation-card, region-map, album, my-sounds, licenses, settings, modals, offline-pack, dom
+│   ├── ui/        # home, quiz-view, result, listen-card, listen-note, explanation-card, region-map, album, my-sounds, calendar, teacher, licenses, settings, modals, offline-pack, dom
 │   └── styles/main.css
 ├── tests/
 │   ├── unit/      # Vitest 단위 테스트
@@ -115,12 +130,13 @@ Playwright의 오프라인 모드·서비스 워커·320px 뷰포트·모션 줄
 
 ## 소리·라이선스
 
-- 현재 내장 소리 30개는 실제 현장음이 아니라 제작팀이 직접 합성한 **개발용 예시 음원**이며 CC0-1.0으로 제공합니다.
+- 현재 내장 소리 78개(기본 30 + 테마 48)는 실제 현장음이 아니라 제작팀이 직접 합성한 **개발용 예시 음원**이며 CC0-1.0으로 제공합니다. 합계 약 4.5MB, 개당 약 60KB입니다.
 - 라이선스 원문: [`public/audio/LICENSE.md`](public/audio/LICENSE.md)
 - 실제 현장음으로 교체하는 절차: [`docs/DATA_GUIDE.md`](docs/DATA_GUIDE.md)
 - 설계 문서: [`docs/design/sound-postcards.md`](docs/design/sound-postcards.md) · 구현 계획: [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md)
 - 업데이트 내역: [`docs/UPDATELOG.md`](docs/UPDATELOG.md) (앱 홈의 ‘업데이트 내역’ 버튼에서도 볼 수 있음)
 
-## Phase 5(선택 확장) — 이번 범위에서 제외
+## Phase 5 확장 (v0.2.0)
 
-테마 소리 팩 4종, 내 소리 카드 PNG, 소리 감상 노트, 교사용 수업 카드·활동지 PDF, 내 우표 일기 달력, 다국어(영어) UI, 정밀 추리(국가 선택), 학교 소리 지도 포스터.
+- **구현함**: 테마 소리 팩 4종(바다 소리 12·숲과 새 12·도시의 하루 12·축제와 음악 12, 팩별 우표첩·여행·라이선스), 내 소리 카드 PNG, 학교 소리 포스터 PNG(최근 5개·A4 가로 비율, 오프라인 반출용), 소리 감상 노트(로컬 저장·해설 비교), 교사용 수업 카드(40분 흐름)와 인쇄용 활동지(인쇄 창에서 PDF 저장), 내 우표 일기 달력.
+- **이번에 넣지 않음**: 다국어(영어) UI와 우표 해설 번역, 정밀 추리 모드(국가 선택 — 국가별 데이터·검수가 충분할 때).

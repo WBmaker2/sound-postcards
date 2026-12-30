@@ -3,6 +3,7 @@ import { PLACE_TYPE_LABELS } from '../domain/stamps';
 import type { SoundStamp } from '../domain/types';
 import { el, icon } from './dom';
 import { createListenCard, type ListenCardController } from './listen-card';
+import { createListenNoteEditor } from './listen-note';
 import { createRegionMap } from './region-map';
 import { regionBadge, sampleBadge } from './region-ui';
 
@@ -99,6 +100,8 @@ export function createExplanationCard(options: ExplanationOptions): ExplanationC
     ),
   );
 
+  const noteBlock = createListenNoteEditor(stamp.id, { compact });
+
   const tagList = el('p', { class: 'tag-list', dataset: { region: stamp.region } });
   tagList.appendChild(el('span', { class: 'sr-only' }, '태그: '));
   for (const tag of stamp.tags) {
@@ -165,6 +168,7 @@ export function createExplanationCard(options: ExplanationOptions): ExplanationC
     hero,
     replayBlock,
     facts,
+    noteBlock,
     tagList,
     sourceBlock,
     collectedNote,

@@ -282,7 +282,23 @@ export function renderSettingsView(): View {
           'div',
           {},
           el('dt', {}, '오프라인 소리 팩'),
-          el('dd', {}, '이 브라우저의 Cache Storage “sound-pack-v1” (소리 파일만)'),
+          el('dd', {}, '이 브라우저의 Cache Storage “sound-pack-v1” (기본 팩 소리 30개)'),
+        ),
+        el(
+          'div',
+          {},
+          el('dt', {}, '소리 감상 노트'),
+          el(
+            'dd',
+            {},
+            `이 브라우저의 localStorage (${STORAGE_KEYS.notes}) — 우표마다 ‘들리는 요소 3가지’와 ‘떠오르는 장면’ 메모`,
+          ),
+        ),
+        el(
+          'div',
+          {},
+          el('dt', {}, '테마 소리 팩'),
+          el('dd', {}, '테마 팩 우표첩은 기본 우표첩과 별도 키(localStorage)에 저장되고, 테마 소리는 한 번 들으면 Cache Storage에 자동 저장돼요.'),
         ),
         el(
           'div',
@@ -307,12 +323,14 @@ export function renderSettingsView(): View {
       'section',
       { class: 'settings-card', 'aria-labelledby': 'settings-about-heading' },
       el('h2', { id: 'settings-about-heading' }, '앱 정보'),
-      el('p', { class: 'field-hint' }, `10초 소리 우표 v0.1.0 · 개발용 예시 팩(${stampsPack.packId}) · 무료, 계정 없음`),
+      el('p', { class: 'field-hint' }, `10초 소리 우표 v0.2.0 · 개발용 예시 팩(${stampsPack.packId}) · 무료, 계정 없음`),
       el(
         'div',
         { class: 'settings-actions' },
         el('button', { type: 'button', class: 'btn btn-secondary', 'data-testid': 'settings-updates', onclick: () => openUpdatesModal() }, icon('history', 18), '업데이트 내역'),
         el('a', { class: 'btn btn-secondary', href: '#/licenses', 'data-testid': 'settings-licenses' }, '라이선스·출처'),
+        el('a', { class: 'btn btn-secondary', href: '#/teacher', 'data-testid': 'settings-teacher' }, icon('print', 18), '교사용 수업 카드'),
+        el('a', { class: 'btn btn-secondary', href: '#/calendar' }, icon('calendar', 18), '내 우표 달력'),
       ),
     ),
   );

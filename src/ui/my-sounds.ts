@@ -39,6 +39,7 @@ import {
   type MySoundErrors,
 } from '../domain/my-sounds';
 import type { MySoundRecord } from '../domain/types';
+import { exportMySoundCard, exportSchoolPoster } from '../export/card';
 import { el, icon } from './dom';
 
 type Phase = 'idle' | 'requesting' | 'recording' | 'processing' | 'draft';
@@ -372,18 +373,20 @@ export function renderMySoundsView(): View {
 
   const content = el('div', { class: 'my-body' });
 
-  content.appendChild(
+  const quickLinks = el(
+    'div',
+    { class: 'my-quick-links' },
     el(
-      'section',
-      { class: 'privacy-banner', 'aria-label': '개인정보 안내' },
-      el(
-        'p',
-        { class: 'privacy-lock', 'data-testid': 'my-privacy-note' },
-        icon('lock', 18),
-        el('strong', {}, '이 기기에만 저장돼요 · 서버로 보내지 않아요'),
-      ),
-      el('p', { class: 'privacy-guide' }, PRIVACY_GUIDE),
-      el('p', { class: 'privacy-guide privacy-guide-sub' }, '학교나 친구와 함께 쓰는 기기라면 사용한 뒤 내 우표를 지워 주세요.'),
+      'a',
+      { class: 'btn btn-secondary btn-small', href: '#/calendar', 'data-testid': 'my-calendar-link' },
+      icon('calendar', 18),
+      el('span', {}, '내 우표 달력 보기'),
+    ),
+    el(
+      'a',
+      { class: 'btn btn-ghost btn-small', href: '#/teacher', 'data-testid': 'my-teacher-link' },
+      icon('print', 18),
+      el('span', {}, '교사용 수업 카드'),
     ),
   );
 
@@ -451,15 +454,50 @@ export function renderMySoundsView(): View {
   const listStatus = el('p', { class: 'list-status', 'data-testid': 'my-list-status' });
   const listRoot = el('ul', { class: 'my-list', 'data-testid': 'my-sound-list' });
   const listHeading = el('h2', { id: 'list-heading', tabindex: '-1' }, '내 우표');
+  const posterButton = el(
+    'button',
+    {
+      type: 'button',
+      class: 'btn btn-secondary btn-small',
+      'data-testid': 'my-poster',
+      onclick: () => void handlePoster(),
+    },
+    icon('print', 18),
+    el('span', {}, '학교 소리 포스터 만들기 (최근 5개)'),
+  );
+  const posterWrap = el(
+    'div',
+    { class: 'my-poster-row', hidden: true },
+    posterButton,
+    el('p', { class: 'my-poster-note' }, '최근 내 우표 5개를 A4 가로 비율(1600×1200) PNG 포스터로 저장해요. 파일은 이 기기에만 저장돼요.'),
+  );
   const listCard = el(
     'section',
     { class: 'my-card list-card', 'aria-labelledby': 'list-heading' },
     el('div', { class: 'card-head' }, listHeading, el('div', { class: 'list-head-right' }, listCount, clearAllButton)),
     listStatus,
+    posterWrap,
     listRoot,
   );
 
-  content.append(recorderCard, formCard, listCard);
+  content.append(
+    el(
+      'section',
+      { class: 'privacy-banner', 'aria-label': '개인정보 안내' },
+      el(
+        'p',
+        { class: 'privacy-lock', 'data-testid': 'my-privacy-note' },
+        icon('lock', 18),
+        el('strong', {}, '이 기기에만 저장돼요 · 서버로 보내지 않아요'),
+      ),
+      el('p', { class: 'privacy-guide' }, PRIVACY_GUIDE),
+      el('p', { class: 'privacy-guide privacy-guide-sub' }, '학교나 친구와 함께 쓰는 기기라면 사용한 뒤 내 우표를 지워 주세요.'),
+    ),
+    quickLinks,
+    recorderCard,
+    formCard,
+    listCard,
+  );
   container.appendChild(content);
 
   // ── 화면 상태 ───────────────────────────────────────────
@@ -1012,6 +1050,8 @@ export function renderMySoundsView(): View {
     const records = store.state.mySounds;
     listCount.textContent = `${records.length} / ${MY_SOUND_LIMITS.maxCount}`;
     clearAllButton.disabled = records.length === 0 || !store.state.idbAvailable;
+    posterWrap.hidden = records.length === 0 || !store.state.idbAvailable;
+    posterButton.disabled = records.length === 0;
     playButtons.clear();
     playStateKeys.clear();
     listRoot.replaceChildren();
@@ -1090,6 +1130,18 @@ export function renderMySoundsView(): View {
             'button',
             {
               type: 'button',
+              class: 'btn btn-ghost btn-small',
+              'data-testid': 'my-card',
+              'aria-label': `${record.title} 카드 PNG로 저장`,
+              onclick: () => void handleExportCard(record),
+            },
+            icon('card', 16),
+            el('span', {}, '카드 PNG'),
+          ),
+          el(
+            'button',
+            {
+              type: 'button',
               class: 'btn btn-ghost btn-small btn-danger-text',
               'data-testid': 'my-delete',
               'aria-label': `${record.title} 삭제`,
@@ -1123,6 +1175,29 @@ export function renderMySoundsView(): View {
       showToast('내 우표를 삭제했어요.');
     } catch {
       showToast('내 우표를 삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'error');
+    }
+  }
+
+  async function handleExportCard(record: MySoundRecord): Promise<void> {
+    try {
+      await exportMySoundCard(record);
+      showToast('내 소리 카드를 PNG로 저장했어요.');
+    } catch {
+      showToast('카드를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'error');
+    }
+  }
+
+  async function handlePoster(): Promise<void> {
+    const records = store.state.mySounds;
+    if (records.length === 0) return;
+    posterButton.disabled = true;
+    try {
+      await exportSchoolPoster(records);
+      showToast(`학교 소리 포스터를 PNG로 저장했어요. (최근 ${Math.min(5, records.length)}개)`);
+    } catch {
+      showToast('포스터를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'error');
+    } finally {
+      posterButton.disabled = store.state.mySounds.length === 0;
     }
   }
 

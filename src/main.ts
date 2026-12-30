@@ -5,12 +5,14 @@ import { parseHash } from './app/router';
 import { store } from './app/store';
 import type { View } from './app/view';
 import { renderAlbumView } from './ui/album';
+import { renderCalendarView } from './ui/calendar';
 import { renderHomeView } from './ui/home';
 import { renderLicensesView } from './ui/licenses';
 import { renderMySoundsView } from './ui/my-sounds';
 import { renderQuizView } from './ui/quiz-view';
 import { renderResultView } from './ui/result';
 import { renderSettingsView } from './ui/settings';
+import { renderTeacherView } from './ui/teacher';
 
 const foundMain = document.getElementById('main');
 if (!foundMain) throw new Error('앱을 넣을 #main 요소를 찾지 못했어요.');
@@ -31,13 +33,17 @@ function createView(route: ReturnType<typeof parseHash>): { view: View; title: s
     case 'result':
       return { view: renderResultView(), title: '여행 결과 · 10초 소리 우표' };
     case 'album':
-      return { view: renderAlbumView(), title: '우표첩 · 10초 소리 우표' };
+      return { view: renderAlbumView(route.params), title: '우표첩 · 10초 소리 우표' };
     case 'my':
       return { view: renderMySoundsView(), title: '내 10초 소리 기록 · 10초 소리 우표' };
     case 'licenses':
-      return { view: renderLicensesView(), title: '라이선스·출처 · 10초 소리 우표' };
+      return { view: renderLicensesView(route.params), title: '라이선스·출처 · 10초 소리 우표' };
     case 'settings':
       return { view: renderSettingsView(), title: '설정 · 10초 소리 우표' };
+    case 'teacher':
+      return { view: renderTeacherView(), title: '교사용 수업 카드 · 10초 소리 우표' };
+    case 'calendar':
+      return { view: renderCalendarView(), title: '내 우표 달력 · 10초 소리 우표' };
     case 'home':
     default:
       return { view: renderHomeView(), title: '10초 소리 우표' };

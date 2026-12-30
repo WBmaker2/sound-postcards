@@ -109,6 +109,15 @@ export interface StampAudioInfo {
 
 export type StampPackValidation = { ok: true; pack: StampPack } | { ok: false; errors: string[] };
 
+export interface StampPackValidationOptions {
+  /** 우표 개수 (기본 30, 테마 팩은 12) */
+  expectedCount?: number;
+  /** 권역별 우표 수 (기본 5, null이면 권역별 개수를 검사하지 않음) */
+  stampsPerRegion?: number | null;
+  /** id 앞부분이 권역과 같은지 검사할지 (기본 true, 테마 팩은 false) */
+  requireIdRegionPrefix?: boolean;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -132,9 +141,16 @@ function hasForbiddenTerm(text: string): string | null {
  * 우표 팩을 검증한다. 파일 존재·용량은 audioInfo(경로 → 정보)를 넘길 때만 확인하고,
  * 실제 오디오 검사는 scripts/validate-stamps.mjs 가 담당한다.
  */
-export function validateStampPack(raw: unknown, audioInfo?: Record<string, StampAudioInfo>): StampPackValidation {
+export function validateStampPack(
+  raw: unknown,
+  audioInfo?: Record<string, StampAudioInfo>,
+  options: StampPackValidationOptions = {},
+): StampPackValidation {
   const errors: string[] = [];
   if (!isRecord(raw)) return { ok: false, errors: ['팩이 객체가 아닙니다.'] };
+  const expectedCount = options.expectedCount ?? STAMP_COUNT;
+  const stampsPerRegion = options.stampsPerRegion === undefined ? STAMPS_PER_REGION : options.stampsPerRegion;
+  const requireIdRegionPrefix = options.requireIdRegionPrefix ?? true;
 
   if (raw.format !== PACK_FORMAT) errors.push(`format은 "${PACK_FORMAT}"여야 합니다.`);
   if (raw.version !== PACK_VERSION) errors.push(`version은 ${PACK_VERSION}이어야 합니다.`);
@@ -150,8 +166,8 @@ export function validateStampPack(raw: unknown, audioInfo?: Record<string, Stamp
   }
 
   const stamps = raw.stamps;
-  if (stamps.length !== STAMP_COUNT) {
-    errors.push(`우표는 정확히 ${STAMP_COUNT}개여야 합니다. (현재 ${stamps.length}개)`);
+  if (stamps.length !== expectedCount) {
+    errors.push(`우표는 정확히 ${expectedCount}개여야 합니다. (현재 ${stamps.length}개)`);
   }
 
   const packIsSample = raw.isSample === true;
@@ -180,6 +196,10 @@ export function validateStampPack(raw: unknown, audioInfo?: Record<string, Stamp
       errors.push(`${idLabel}: 허용되지 않은 권역 "${String(stamp.region)}"입니다.`);
     } else {
       regionCounts.set(stamp.region, (regionCounts.get(stamp.region) ?? 0) + 1);
+      if (requireIdRegionPrefix && isNonEmptyString(stamp.id)) {
+        const prefix = stamp.id.replace(/-\d{2}$/, '');
+        if (prefix !== stamp.region) errors.push(`${idLabel}: id 앞부분이 권역(${stamp.region})과 다릅니다.`);
+      }
     }
 
     // text fields
@@ -295,10 +315,12 @@ export function validateStampPack(raw: unknown, audioInfo?: Record<string, Stamp
     }
   });
 
-  for (const regionId of REGION_IDS) {
-    const count = regionCounts.get(regionId) ?? 0;
-    if (count !== STAMPS_PER_REGION) {
-      errors.push(`권역 "${regionId}"의 우표는 ${STAMPS_PER_REGION}개여야 합니다. (현재 ${count}개)`);
+  if (stampsPerRegion !== null) {
+    for (const regionId of REGION_IDS) {
+      const count = regionCounts.get(regionId) ?? 0;
+      if (count !== stampsPerRegion) {
+        errors.push(`권역 "${regionId}"의 우표는 ${stampsPerRegion}개여야 합니다. (현재 ${count}개)`);
+      }
     }
   }
 

@@ -5,7 +5,8 @@
 
 - 관련 문서: `docs/design/sound-postcards.md` §4.3, `docs/IMPLEMENTATION_PLAN.md`
 - 검증 명령: `npm run validate:stamps`
-- 현재 상태: **개발용 예시 팩** — 30개 소리는 모두 제작팀이 직접 합성한 예시 음원(실제 현장음 아님, CC0-1.0)
+- 현재 상태: **개발용 예시 팩** — 기본 팩 30개 + 테마 소리 팩 4종(각 12개) = 78개 소리는 모두 제작팀이 직접 합성한 예시 음원(실제 현장음 아님, CC0-1.0)
+- `public/audio/LICENSE.md`는 `npm run license:generate`로 5개 팩 전체를 다시 만들 수 있습니다.
 
 ---
 
@@ -103,9 +104,9 @@ ffmpeg -y -i normalized.wav -c:a libopus -b:a 48k -vbr off -ac 1 -application au
 
 ### 파형 피크
 
-`src/data/waveforms.ts`에는 각 우표의 파형 피크 120개(클립 피크 기준 0~255, base64)가 들어 있습니다.
-현재는 `node scripts/generate-audio.mjs`가 합성과 함께 생성합니다. 실제 현장음으로 바꿀 때는 같은 방식으로
-오디오의 피크를 계산해 `WAVEFORMS[<id>]` 항목을 같은 base64 형식(120바이트)으로 바꿔 주면 됩니다.
+`src/data/waveforms.ts`(기본 팩 30개)와 `src/data/theme-waveforms.ts`(테마 팩 48개)에는 각 우표의 파형 피크 120개(클립 피크 기준 0~255, base64)가 들어 있습니다.
+현재는 `node scripts/generate-audio.mjs`와 `node scripts/generate-theme-audio.mjs`가 합성과 함께 생성합니다. 실제 현장음으로 바꿀 때는 같은 방식으로
+오디오의 피크를 계산해 `WAVEFORMS[<id>]`(기본 팩) 또는 `THEME_WAVEFORMS[<id>]`(테마 팩) 항목을 같은 base64 형식(120바이트)으로 바꿔 주면 됩니다.
 
 ```js
 // 예: 120버킷 최대 진폭 → 0~255 바이트 → base64
@@ -147,6 +148,14 @@ ffmpeg -y -i normalized.wav -c:a libopus -b:a 48k -vbr off -ac 1 -application au
 - 6개 권역 × 5개 = 30개를 유지합니다.
 - 각 권역에 자연(2)·도시/거리 또는 시장(1)·물가/시장(1)·교통/동물/축제/일상(1)을 고르게 배분해 고정관념을 피합니다.
 - 도시·자연·일상의 소리를 균형 있게 담고, 같은 나라·도시에 쏠리지 않게 합니다.
+
+### 테마 소리 팩 (Phase 5)
+
+- `src/data/theme-packs.ts`에 4종(바다 소리 12 · 숲과 새 12 · 도시의 하루 12 · 축제와 음악 12)이 있습니다.
+- 각 팩은 별도 `packId`(`theme-ocean-v1`, `theme-forest-v1`, `theme-city-v1`, `theme-festival-v1`)를 갖고, 12개 우표가 6개 권역에 2개씩 들어 있습니다.
+- 우표 ID는 `theme-ocean-01` … 처럼 팩을 알 수 있는 접두사를 쓰고, 오디오는 기본 팩과 같은 `public/audio/stamps/<id>.ogg` 규칙을 따릅니다.
+- 테마 팩 우표첩은 기본 우표첩과 다른 localStorage 키(`sound-postcards:v1:collection:<packId>`)에 저장되고, 라이선스·검증 규칙(길이·라이선스·예시 표시·금칙어·오디오 용량)은 기본 팩과 같습니다.
+- 예시 음원은 `scripts/generate-theme-audio.mjs`가 합성하며, 실제 현장음으로 교체할 때도 위와 같은 라이선스·검수 절차를 그대로 적용합니다.
 
 ### 문장 작성 팁
 
@@ -190,9 +199,9 @@ npm run build
 npm run test:e2e
 ```
 
-`validate:stamps`가 확인하는 것:
+`validate:stamps`가 확인하는 것 (기본 팩 30개 + 테마 팩 4종 × 12개 = 5개 팩 전체):
 
-- `format`/`version`, 30개, 권역별 5개, ID 규칙·중복, `audioSrc` 형식
+- `format`/`version`, 개수(기본 30개·권역별 5개, 테마 12개), 팩 ID·우표 ID 고유, `audioSrc` 형식
 - 제목(≤24)·힌트(≤50)·해설(≤160)·감상 포인트(≤70), `placeType`·`tags`(2~3개) 허용값
 - 라이선스별 필수 필드, `sourceUrl` https, `recordedAt` 형식
 - `isSample: true`면 제목·국가·도시에 `"예시"` 포함
@@ -210,7 +219,7 @@ npm run test:e2e
    - 예시 팩의 합성 스크립트(`scripts/generate-audio.mjs`)는 실제 음원과 섞지 않도록 파일을 따로 보관하거나 제거합니다.
 3. `src/data/waveforms.ts`의 파형 피크를 실제 파일에 맞게 갱신합니다.
 4. `public/audio/LICENSE.md`를 실제 출처 표로 다시 작성합니다.
-5. 화면의 `예시 소리` 배지는 `isSample` 값에 따라 자동으로 사라집니다. 라이선스 화면의 예시 팩 안내 배너도 `pack.isSample`로 자동으로 숨겨집니다.
+5. 화면의 `예시 소리` 배지는 `isSample` 값에 따라 자동으로 사라집니다. 라이선스 화면의 예시 팩 안내 배너도 `pack.isSample`로 자동으로 숨겨집니다. 테마 팩(`src/data/theme-packs.ts`)도 같은 방식으로 교체하고 `npm run license:generate`로 `LICENSE.md`를 다시 만드세요.
 6. 앱 버전과 `docs/UPDATELOG.md`·`CHANGELOG.md`를 갱신하고, 배포 후 실제 기기에서 10초 클립 품질·볼륨·갑작스러운 큰 소리가 없는지 확인합니다.
 
 ---

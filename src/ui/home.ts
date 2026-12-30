@@ -2,7 +2,9 @@ import { clearCurrentSession } from '../app/session';
 import { navigate } from '../app/router';
 import { store } from '../app/store';
 import { stampsPack } from '../data/stamps-pack';
+import { THEME_PACKS } from '../data/theme-packs';
 import { formatLocalDate, todayStamp } from '../domain/stamps';
+import type { StampPack } from '../domain/types';
 import { REGIONS, type RegionDefinition } from '../domain/regions';
 import { openHelpModal, openUpdatesModal } from './modals';
 import { el, icon, type Child } from './dom';
@@ -243,6 +245,92 @@ export function renderHomeView(): { el: HTMLElement; cleanup?: () => void } {
     progressCard,
   );
 
+  // ── 테마 소리 팩 ─────────────────────────────────────────
+  const themeMeta: Record<string, { icon: 'waves' | 'leaf' | 'city' | 'music'; desc: string; tone: string }> = {
+    'theme-ocean-v1': { icon: 'waves', desc: '잔잔한 물결부터 큰 파도까지, 물가의 12가지 표정', tone: 'ocean' },
+    'theme-forest-v1': { icon: 'leaf', desc: '새소리, 빗소리, 개울물이 어우러진 숲의 12가지 소리', tone: 'forest' },
+    'theme-city-v1': { icon: 'city', desc: '새벽 골목부터 밤 도시까지, 하루를 따라가는 12가지 소리', tone: 'city' },
+    'theme-festival-v1': { icon: 'music', desc: '북, 종, 피리, 노래로 이어지는 축제의 12가지 소리', tone: 'festival' },
+  };
+  const themeCards = THEME_PACKS.map((pack: StampPack) => {
+    const meta = themeMeta[pack.packId] ?? { icon: 'music' as const, desc: '주제별로 모아 둔 12개 우표', tone: 'music' };
+    const total = store.totalCollectedInPack(pack);
+    const max = pack.stamps.length;
+    const ticks = el('div', { class: 'progress-ticks theme-ticks', 'aria-hidden': 'true' });
+    for (const stamp of pack.stamps) {
+      ticks.appendChild(
+        el('span', {
+          class: `progress-tick${store.hasCollectedInPack(pack.packId, stamp.id) ? ' is-filled' : ''}`,
+          dataset: { region: stamp.region },
+        }),
+      );
+    }
+    return el(
+      'article',
+      {
+        class: 'theme-card',
+        dataset: { tone: meta.tone },
+        'data-testid': `theme-card-${pack.packId}`,
+        'aria-labelledby': `theme-title-${pack.packId}`,
+      },
+      el(
+        'div',
+        { class: 'theme-card-head' },
+        el('span', { class: 'theme-icon', 'aria-hidden': 'true' }, icon(meta.icon, 26)),
+        el('div', { class: 'theme-card-copy' }, el('h3', { id: `theme-title-${pack.packId}`, class: 'theme-title' }, pack.title), el('p', { class: 'theme-desc' }, meta.desc)),
+      ),
+      ticks,
+      el(
+        'div',
+        { class: 'theme-card-foot' },
+        el(
+          'p',
+          { class: 'theme-progress-text' },
+          '우표첩 ',
+          el('strong', { 'data-testid': `theme-progress-${pack.packId}` }, `${total} / ${max}`),
+        ),
+        el(
+          'div',
+          { class: 'theme-actions' },
+          el(
+            'button',
+            {
+              type: 'button',
+              class: 'btn btn-primary btn-small',
+              'data-testid': `theme-start-${pack.packId}`,
+              onclick: () => {
+                clearCurrentSession();
+                navigate(`#/quiz?mode=trip&pack=${pack.packId}`);
+              },
+            },
+            '여행 시작',
+            icon('arrow', 16),
+          ),
+          el(
+            'a',
+            {
+              class: 'btn btn-secondary btn-small',
+              href: `#/album?pack=${pack.packId}`,
+              'data-testid': `theme-album-${pack.packId}`,
+            },
+            '우표첩',
+          ),
+        ),
+      ),
+    );
+  });
+  const themeSection = el(
+    'section',
+    { class: 'section theme-section', 'aria-labelledby': 'theme-heading' },
+    el(
+      'div',
+      { class: 'section-head' },
+      el('h2', { id: 'theme-heading' }, '테마 소리 팩'),
+      el('p', { class: 'section-sub' }, '바다·숲·도시·축제를 주제로 12개씩 모은 작은 우표첩이에요. 기본 우표첩과 따로 모여요.'),
+    ),
+    el('div', { class: 'theme-grid' }, ...themeCards),
+  );
+
   // ── 이렇게 놀아요 ────────────────────────────────────────
   const howSteps: Array<[string, string, string]> = [
     [
@@ -287,6 +375,8 @@ export function renderHomeView(): { el: HTMLElement; cleanup?: () => void } {
   // ── 안내 링크 ────────────────────────────────────────────
   const footerLinks: Child[] = [
     el('a', { href: '#/licenses', 'data-testid': 'go-licenses' }, '라이선스·출처'),
+    el('a', { href: '#/teacher', 'data-testid': 'go-teacher' }, '교사용 수업 카드'),
+    el('a', { href: '#/calendar', 'data-testid': 'go-calendar' }, '내 우표 달력'),
     el(
       'button',
       { type: 'button', class: 'link-btn', 'data-testid': 'open-updates', onclick: () => openUpdatesModal() },
@@ -307,14 +397,14 @@ export function renderHomeView(): { el: HTMLElement; cleanup?: () => void } {
     el(
       'p',
       { class: 'footer-version' },
-      '10초 소리 우표 v0.1.0 · 지금 소리는 개발용 합성 예시 음원(CC0-1.0)이에요.',
+      '10초 소리 우표 v0.2.0 · 지금 소리는 개발용 합성 예시 음원(CC0-1.0)이에요.',
     ),
   );
 
   const view = el(
     'div',
     { class: 'view view-home' },
-    el('div', { class: 'container' }, header, hero, progressSection, howSection, footer),
+    el('div', { class: 'container' }, header, hero, progressSection, themeSection, howSection, footer),
   );
 
   return { el: view };

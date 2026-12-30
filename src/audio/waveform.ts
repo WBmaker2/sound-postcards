@@ -1,3 +1,4 @@
+import { THEME_WAVEFORMS } from '../data/theme-waveforms';
 import { WAVEFORM_PEAK_COUNT, WAVEFORMS } from '../data/waveforms';
 
 /** 샘플 배열에서 구간별 최대 진폭(0~1)을 뽑는다. 빈 버퍼는 0으로 채운 배열을 돌려준다. */
@@ -46,7 +47,7 @@ export function decodePeaks(encoded: string, buckets = WAVEFORM_PEAK_COUNT): num
 }
 
 export function waveformForStamp(stampId: string): number[] {
-  const encoded = WAVEFORMS[stampId];
+  const encoded = WAVEFORMS[stampId] ?? THEME_WAVEFORMS[stampId];
   if (!encoded) return new Array<number>(WAVEFORM_PEAK_COUNT).fill(0);
   return decodePeaks(encoded);
 }

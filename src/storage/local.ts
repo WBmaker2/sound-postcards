@@ -12,7 +12,25 @@ export const STORAGE_KEYS = {
   collection: 'sound-postcards:v1:collection',
   settings: 'sound-postcards:v1:settings',
   packCacheState: 'sound-postcards:v1:packCacheState',
+  notes: 'sound-postcards:v1:notes',
 } as const;
+
+/** 기본 팩은 기존 키를 그대로 쓰고, 테마 팩은 키 뒤에 팩 ID를 붙여 따로 보관한다. */
+export function collectionKey(packId: string, mainPackId: string): string {
+  return packId === mainPackId ? STORAGE_KEYS.collection : `${STORAGE_KEYS.collection}:${packId}`;
+}
+
+export function loadCollectionAt(
+  store: KeyValueStore | null,
+  key: string,
+  validIds?: Iterable<string>,
+): Collection {
+  return normalizeCollection(readJson(store, key), validIds);
+}
+
+export function saveCollectionAt(store: KeyValueStore | null, key: string, collection: Collection): boolean {
+  return writeJson(store, key, collection);
+}
 
 export interface PackCacheState {
   savedCount: number;

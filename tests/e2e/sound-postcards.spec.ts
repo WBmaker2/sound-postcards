@@ -1,11 +1,24 @@
-import { test, expect } from '@playwright/test';
+import { readFileSync, statSync } from 'node:fs';
+import { test, expect, type Download } from '@playwright/test';
 import {
+  browserLocalDate,
   expectNoExternalRequests,
   expectNoHorizontalOverflow,
   getTodayInfo,
   tabUntil,
   waitForServiceWorker,
 } from './helpers';
+
+async function expectPngDownload(download: Download, filenamePattern: RegExp, minBytes: number): Promise<void> {
+  expect(download.suggestedFilename()).toMatch(filenamePattern);
+  const filePath = await download.path();
+  expect(filePath).toBeTruthy();
+  const bytes = readFileSync(filePath as string);
+  expect(bytes.length).toBeGreaterThan(minBytes);
+  // PNG 파일 시그니처(89 50 4E 47 0D 0A 1A 0A)
+  expect(Array.from(bytes.subarray(0, 8))).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  expect(statSync(filePath as string).size).toBe(bytes.length);
+}
 
 const BASE_URL = 'http://127.0.0.1:49322/';
 
@@ -412,6 +425,40 @@ test.describe('내 10초 소리 기록', () => {
     await expect(page.getByTestId('draft-block')).toBeHidden();
     await expect(page.getByTestId('recording-live')).toHaveCount(0);
 
+    // 내 소리 카드 PNG로 저장 (다운로드는 기기 안에서만 일어난다)
+    const [cardDownload] = await Promise.all([
+      page.waitForEvent('download', { timeout: 10000 }),
+      page.getByTestId('my-card').first().click(),
+    ]);
+    await expectPngDownload(cardDownload, /^sound-postcard-비 오는 창가\.png$/, 20000);
+
+    // 학교 소리 포스터 PNG 만들기 (최근 5개)
+    const [posterDownload] = await Promise.all([
+      page.waitForEvent('download', { timeout: 10000 }),
+      page.getByTestId('my-poster').click(),
+    ]);
+    await expectPngDownload(posterDownload, /^school-sound-map-\d{8}\.png$/, 20000);
+
+    // 내 우표 달력: 오늘 기록이 표시되고 그날의 소리를 다시 볼 수 있다
+    const todayKey = await browserLocalDate(page);
+    await page.getByTestId('my-calendar-link').click();
+    await expect(page).toHaveURL(/#\/calendar$/);
+    await expect(page.getByTestId('calendar-total')).toHaveText('기록 1개');
+    await expect(page.getByTestId(`cal-day-${todayKey}`)).toContainText('1');
+    await expect(page.getByTestId('cal-day-detail')).toContainText('비 오는 창가');
+    await expect(page.getByTestId('cal-record')).toHaveCount(1);
+    // 다른 달로 이동하면 기록이 없다는 안내가 나오고, 이번 달로 돌아오면 다시 보인다
+    const monthBefore = await page.getByTestId('calendar-month').textContent();
+    await page.getByTestId('calendar-prev').click();
+    await expect(page.getByTestId('calendar-month')).not.toHaveText(monthBefore ?? '');
+    await expect(page.getByTestId('cal-month-empty')).toBeVisible();
+    await page.getByTestId('calendar-today').click();
+    await expect(page.getByTestId('calendar-month')).toHaveText(monthBefore ?? '');
+    await expect(page.getByTestId('cal-day-detail')).toContainText('비 오는 창가');
+    await page.getByTestId('calendar-go-my').click();
+    await expect(page).toHaveURL(/#\/my$/);
+    await expect(page.getByTestId('my-item')).toHaveCount(1);
+
     // 새로고침 후 유지 (IndexedDB)
     await page.reload();
     await expect(page.getByTestId('my-item')).toHaveCount(1);
@@ -750,5 +797,138 @@ test.describe('설정·접근성 동작', () => {
     expect(parseFloat(widthStyle)).toBeGreaterThan(3);
     await expect(canvas).toHaveAttribute('data-motion', 'static');
     await page.getByTestId('listen-button').click();
+  });
+});
+
+test.describe('테마 팩·감상 노트·교사용 수업 카드', () => {
+  test('테마 소리 팩: 바다 소리 12 여행 5문제 → 결과 → 테마 우표첩 5/12, 기본 우표첩과 분리·초기화', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.theme-card')).toHaveCount(4);
+    await expect(page.getByTestId('theme-progress-theme-ocean-v1')).toHaveText('0 / 12');
+    await page.getByTestId('theme-start-theme-ocean-v1').click();
+    await expect(page.getByTestId('quiz-title')).toHaveText('바다 소리 12 · 1 / 5');
+    for (let i = 1; i <= 5; i++) {
+      await expect(page.getByTestId('quiz-title')).toHaveText(`바다 소리 12 · ${i} / 5`);
+      if (i % 2 === 1) {
+        await page.getByTestId('skip-button').click();
+      } else {
+        await page.locator('.choice').first().click();
+      }
+      await expect(page.getByTestId('explanation-card')).toBeVisible();
+      await expect(page.getByTestId('collected-note')).toContainText('/ 12)');
+      await expect(page.getByTestId('explanation-title')).toContainText('예시 ·');
+      await expect(page.getByTestId('license-line')).toContainText('CC0-1.0');
+      await page.getByTestId('next-button').click();
+    }
+    await expect(page).toHaveURL(/#\/result$/);
+    await expect(page.getByTestId('result-collected')).toHaveText('우표 5개를 모았어요.');
+    await expect(page.getByTestId('result-next-line')).toContainText('아직 7칸');
+    await page.getByTestId('result-to-album').click();
+    await expect(page).toHaveURL(/#\/album\?pack=theme-ocean-v1$/);
+    await expect(page.getByTestId('album-progress')).toHaveText('5 / 12');
+    await expect(page.locator('.stamp-slot.is-collected')).toHaveCount(5);
+    await expect(page.locator('.stamp-slot.is-locked')).toHaveCount(7);
+    await expect(page.locator('.stamp-slot')).toHaveCount(12);
+
+    // 테마 팩은 6개 권역 × 2개
+    await expect(page.getByTestId('filter-oceania')).toContainText('0 / 2');
+    await page.getByTestId('filter-oceania').click();
+    await expect(page.locator('.album-region')).toHaveCount(1);
+    await page.getByTestId('filter-all').click();
+
+    // 테마 우표 상세 모달에는 출처·라이선스·예시 배지가 있다
+    await page.locator('.stamp-slot.is-collected').first().click();
+    const modal = page.getByTestId('stamp-detail-modal');
+    await expect(modal).toContainText('예시 소리');
+    await expect(modal).toContainText('CC0-1.0');
+    await page.keyboard.press('Escape');
+
+    // 테마 우표첩 초기화는 테마만 지우고 기본 우표첩은 건드리지 않는다
+    await page.getByTestId('album-reset').click();
+    await expect(page.getByTestId('album-reset-modal')).toContainText('바다 소리 12');
+    await page.getByTestId('album-reset-confirm').click();
+    await expect(page.getByTestId('album-progress')).toHaveText('0 / 12');
+    const themeStored = await page.evaluate(() => localStorage.getItem('sound-postcards:v1:collection:theme-ocean-v1'));
+    expect(JSON.parse(themeStored ?? '{}').stampIds).toEqual([]);
+
+    await page.goto('/#/home');
+    await expect(page.getByTestId('home-progress-count')).toHaveText('0');
+    await expect(page.getByTestId('theme-progress-theme-ocean-v1')).toHaveText('0 / 12');
+  });
+
+  test('소리 감상 노트: 해설 카드에서 적으면 저장되고 우표 상세 모달·새로고침 후에도 남는다', async ({ page }) => {
+    await page.goto('/');
+    const today = await getTodayInfo(page);
+    await page.getByTestId('today-cta').click();
+    await page.getByTestId('skip-button').click();
+    await expect(page.getByTestId('note-block')).toBeVisible();
+    await page.getByTestId('note-element-1').fill('파도 소리');
+    await page.getByTestId('note-element-2').fill('멀리 갈매기');
+    await page.getByTestId('note-scene').fill('아침 바다가 떠오르는 장면');
+    await page.getByTestId('explanation-title').click(); // 포커스를 옮기면 바로 저장
+    await expect(page.getByTestId('note-status')).toContainText('저장했어요');
+    const storedNotes = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('sound-postcards:v1:notes') ?? '{}'),
+    );
+    expect(storedNotes[today.stamp.id].elements[0]).toBe('파도 소리');
+    expect(storedNotes[today.stamp.id].scene).toBe('아침 바다가 떠오르는 장면');
+
+    await page.getByTestId('next-button').click();
+    await expect(page).toHaveURL(/#\/album$/);
+    await page.getByTestId(`stamp-${today.stamp.id}`).click();
+    const modal = page.getByTestId('stamp-detail-modal');
+    await expect(modal.getByTestId('note-element-1')).toHaveValue('파도 소리');
+    await expect(modal.getByTestId('note-element-2')).toHaveValue('멀리 갈매기');
+    await expect(modal.getByTestId('note-scene')).toHaveValue('아침 바다가 떠오르는 장면');
+    await page.keyboard.press('Escape');
+
+    await page.reload();
+    await page.getByTestId(`stamp-${today.stamp.id}`).click();
+    await expect(page.getByTestId('stamp-detail-modal').getByTestId('note-scene')).toHaveValue('아침 바다가 떠오르는 장면');
+
+    // 노트를 모두 지우면 저장 항목도 사라진다
+    const modal2 = page.getByTestId('stamp-detail-modal');
+    await modal2.getByTestId('note-element-1').fill('');
+    await modal2.getByTestId('note-element-2').fill('');
+    await modal2.getByTestId('note-scene').fill('');
+    await modal2.getByRole('heading', { name: '우표 자세히 보기' }).click();
+    await expect(modal2.getByTestId('note-status')).toContainText('비웠어요');
+    const afterClear = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('sound-postcards:v1:notes') ?? '{}'),
+    );
+    expect(afterClear[today.stamp.id]).toBeUndefined();
+  });
+
+  test('교사용 수업 카드·활동지 인쇄 버튼과 테마 팩 라이선스 전환', async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __printCount?: number };
+      w.__printCount = 0;
+      window.print = () => {
+        w.__printCount = (w.__printCount ?? 0) + 1;
+      };
+    });
+    await page.goto('/');
+    await page.getByTestId('go-teacher').click();
+    await expect(page).toHaveURL(/#\/teacher$/);
+    await expect(page.getByTestId('worksheet')).toBeVisible();
+    await expect(page.locator('.lesson-step')).toHaveCount(4);
+    await expect(page.locator('.lesson-step').first()).toContainText('도입');
+    await expect(page.locator('.lesson-step').last()).toContainText('정리');
+    await expect(page.locator('.teacher-container')).toContainText('개인정보와 공용 기기');
+    await page.getByTestId('teacher-print').click();
+    expect(await page.evaluate(() => (window as unknown as { __printCount?: number }).__printCount)).toBe(1);
+
+    // 라이선스: 테마 팩 선택 → 12개 표, 기본 팩으로 다시 전환 → 30개 표
+    await page.goto('/#/licenses');
+    await expect(page.getByTestId('license-row')).toHaveCount(30);
+    await page.getByTestId('license-pack-theme-festival-v1').click();
+    await expect(page).toHaveURL(/#\/licenses\?pack=theme-festival-v1$/);
+    await expect(page.getByTestId('license-row')).toHaveCount(12);
+    await expect(page.getByTestId('sample-pack-banner')).toContainText('축제와 음악 12');
+    await expect(page.getByTestId('license-row').first()).toHaveAttribute('data-stamp', 'theme-festival-01');
+    await expect(page.getByTestId('license-row').first()).toContainText('광장 북 축제');
+    await page.getByTestId('license-pack-sound-postcards-sample-v1').click();
+    await expect(page).toHaveURL(/#\/licenses$/);
+    await expect(page.getByTestId('license-row')).toHaveCount(30);
   });
 });
