@@ -1,0 +1,126 @@
+# 10초 소리 우표 (Sound Postcards)
+
+> 귀를 기울이면 세계가 들려요 — 세계의 10초 소리를 듣고 권역을 추리하며 우표처럼 모으고, 내 주변의 10초 소리도 직접 기록해 붙이는 듣기 문화 앱
+
+- 배포 주소: https://wbmaker2.github.io/sound-postcards/ (GitHub Pages)
+- 정적 웹 앱(PWA) · Vite + TypeScript + Vanilla CSS · 서버·계정·API·AI 없음
+- 실행 중 외부 라이브러리·외부 요청 0건 (시스템 글꼴, 자체 제작 SVG 지도·아이콘)
+- 내장 우표 30개: 6개 권역 × 5개 (현재는 **개발용 합성 예시 팩**, 모든 카드에 `예시 소리` 배지, CC0-1.0)
+- 내 10초 소리 녹음은 IndexedDB에만 저장하며 어디에도 전송하지 않습니다.
+
+## 빠르게 실행하기
+
+```bash
+npm install
+npm run dev          # 개발 서버 (http://127.0.0.1:5173)
+npm run build        # 타입 검사 + 정적 빌드 (dist/)
+npm run preview      # 빌드 미리보기 (http://127.0.0.1:4173)
+```
+
+서비스 워커·CSP·오프라인 동작은 **빌드 결과(`npm run build && npm run preview`)**에서 확인할 수 있습니다.
+개발 서버(`npm run dev`)에서는 서비스 워커를 등록하지 않으므로 오프라인 소리 팩 저장은 제공되지 않습니다.
+
+## 검증과 테스트
+
+```bash
+npm run validate:stamps   # 우표 30개·라이선스·길이·오디오 파일 검증 (ffprobe가 있으면 실제 길이도 확인)
+npm run typecheck         # TypeScript 검사
+npm test                  # Vitest 단위 테스트 100개
+npm run test:e2e          # Playwright Chromium E2E 20개 (빌드 미리보기 서버 자동 실행)
+npm run verify            # validate:stamps + typecheck + test + build
+npm run audio:generate    # 개발용 합성 예시 음원 30개와 파형 피크 다시 만들기 (ffmpeg libopus 필요)
+```
+
+E2E는 가짜 마이크 플래그(`--use-fake-device-for-media-stream`)로 녹음 흐름을 검사하고,
+Playwright의 오프라인 모드·서비스 워커·320px 뷰포트·모션 줄이기·가짜 마이크 권한 거부를 함께 확인합니다.
+
+## 노는 방법
+
+1. **오늘의 소리 우표** — 날짜로 정해지는 오늘의 우표 1개를 듣고 권역을 추리합니다. 같은 날에는 어느 기기에서나 같은 우표가 나와요.
+2. **세계 소리 여행** — 아직 모으지 않은 우표를 권역별로 골고루 5문제 풀어 봅니다. 정확히 찾은 수는 결과 화면에서만 보여 주고 저장하지 않아요.
+3. **우표첩** — 해설 카드에 도달한 우표가 자동으로 붙습니다. 정답을 못 맞혀도 우표는 붙어요. 30칸을 권역별로 모아 보세요.
+4. **내 10초 소리 기록** — 주변의 소리를 최대 10초 녹음해 제목·설명·태그·장소 메모를 붙이고 이 기기에만 저장합니다.
+5. **소리를 못 들어도 괜찮아요** — 힌트와 해설, 텍스트 모드로 소리 없이도 추리·수집을 마칠 수 있습니다.
+
+## 화면
+
+| 경로 | 화면 |
+| --- | --- |
+| `#/home` | 홈(오늘의 우표, 진행, 시작 버튼, 도움말·업데이트 내역) |
+| `#/quiz?mode=today` | 오늘의 우표 듣기·추리 |
+| `#/quiz?mode=trip` | 세계 소리 여행(5문제) |
+| `#/result` | 여행 결과 요약(메모리 세션, 저장 안 함) |
+| `#/album` | 우표첩(30칸·필터·상세·오프라인 저장·초기화) |
+| `#/my` | 내 10초 소리 기록(녹음·꾸미기·목록) |
+| `#/licenses` | 라이선스·출처 |
+| `#/settings` | 설정 |
+
+## 목소리·개인정보 원칙
+
+- 마이크는 `녹음 시작`을 누르는 순간에만 권한을 요청하고 10초에 자동으로 멈춥니다.
+- 녹음·메모는 기기의 IndexedDB에만 저장하며 업로드·공유·내보내기 기능이 없습니다.
+- 사람 목소리·이름·집 주소처럼 개인을 특정할 수 있는 내용은 담지 않도록 안내합니다.
+- 위치 권한·GPS·계정·광고·분석 도구를 쓰지 않습니다.
+
+## 저장소 구조
+
+| 저장소 | 내용 |
+| --- | --- |
+| localStorage `sound-postcards:v1:collection` | 우표첩(모은 우표 ID·수집 시각) |
+| localStorage `sound-postcards:v1:settings` | 설정(볼륨·글자 크기·테마·모션 줄이기) |
+| localStorage `sound-postcards:v1:packCacheState` | 오프라인 소리 팩 저장 상태 |
+| IndexedDB `sound-postcards` › `mySounds` | 내 우표(오디오 Blob + 메타, 최대 20개) — 기기 전용 |
+| Cache Storage `sound-pack-v1` | 오프라인 소리(첫 청취 또는 전체 저장) |
+| Cache Storage `sound-postcards-<버전>` | 앱 셸(빌드 시 자동 생성) |
+
+## 폴더 구조
+
+```
+├── index.html
+├── public/
+│   ├── audio/stamps/*.ogg        # 30개 10초 클립 (개발용 합성 예시)
+│   ├── audio/LICENSE.md          # 음원별 라이선스·출처
+│   ├── icons/, favicon.svg, manifest.webmanifest
+├── scripts/
+│   ├── generate-audio.mjs        # 합성 예시 음원 + 파형 피크 생성
+│   ├── generate-icons.py         # PWA 아이콘 생성 (개발용)
+│   └── validate-stamps.mjs       # 우표 팩·오디오·LICENSE.md 검증
+├── src/
+│   ├── main.ts
+│   ├── app/       # store, router, session, modal, offline, toast, view
+│   ├── domain/    # stamps, regions, quiz, collection, my-sounds, settings, types
+│   ├── data/      # stamps-pack, waveforms(자동 생성), map-geometry, updates
+│   ├── audio/     # player, waveform, recorder
+│   ├── storage/   # local, idb
+│   ├── ui/        # home, quiz-view, result, listen-card, explanation-card, region-map, album, my-sounds, licenses, settings, modals, offline-pack, dom
+│   └── styles/main.css
+├── tests/
+│   ├── unit/      # Vitest 단위 테스트
+│   └── e2e/       # Playwright E2E·접근성 점검
+├── docs/
+│   ├── design/sound-postcards.md
+│   ├── IMPLEMENTATION_PLAN.md
+│   ├── DATA_GUIDE.md
+│   └── UPDATELOG.md
+└── .github/workflows/  # GitHub Pages 배포·E2E
+```
+
+## 배포
+
+- `vite.config.ts`는 `base: './'` 상대 경로를 사용해 GitHub Pages 하위 경로(`/sound-postcards/`)에서도 동작합니다.
+- 빌드 시 CSP 메타 태그와 서비스 워커(`dist/sw.js`)가 자동 생성됩니다.
+- `.github/workflows/deploy.yml`: `main` 브랜치에 푸시하면 `validate:stamps → typecheck → test → build`를 거쳐 GitHub Pages에 배포합니다. (저장소 Settings → Pages → Source를 **GitHub Actions**로 설정)
+- 마이크 권한은 HTTPS(또는 localhost)에서만 동작합니다.
+- 실제 배포 후에는 iOS/Android 실기기에서 오디오 잠금 해제·오프라인 캐시·녹음 권한·IndexedDB 저장을 확인해 주세요.
+
+## 소리·라이선스
+
+- 현재 내장 소리 30개는 실제 현장음이 아니라 제작팀이 직접 합성한 **개발용 예시 음원**이며 CC0-1.0으로 제공합니다.
+- 라이선스 원문: [`public/audio/LICENSE.md`](public/audio/LICENSE.md)
+- 실제 현장음으로 교체하는 절차: [`docs/DATA_GUIDE.md`](docs/DATA_GUIDE.md)
+- 설계 문서: [`docs/design/sound-postcards.md`](docs/design/sound-postcards.md) · 구현 계획: [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md)
+- 업데이트 내역: [`docs/UPDATELOG.md`](docs/UPDATELOG.md) (앱 홈의 ‘업데이트 내역’ 버튼에서도 볼 수 있음)
+
+## Phase 5(선택 확장) — 이번 범위에서 제외
+
+테마 소리 팩 4종, 내 소리 카드 PNG, 소리 감상 노트, 교사용 수업 카드·활동지 PDF, 내 우표 일기 달력, 다국어(영어) UI, 정밀 추리(국가 선택), 학교 소리 지도 포스터.
